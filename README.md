@@ -35,4 +35,4 @@ Abra as **Configurações** do Windows, entre em **Aplicativos** e desinstale o 
 
 ## Licença
 
-Livre: use, copie, mude e distribua como quiser, sem pedir nem dar crédito. Veja [LICENSE](LICENSE).
+[MIT](LICENSE): use, copie, mude e distribua como quiser. Só mantenha o aviso de autoria junto.
