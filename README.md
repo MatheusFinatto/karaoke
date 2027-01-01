@@ -32,3 +32,7 @@ Na pasta **Músicas**, dentro de **Karaoke**. Se você excluir uma gravação pe
 ## Remover
 
 Abra as **Configurações** do Windows, entre em **Aplicativos** e desinstale o Karaokê. Suas gravações não são apagadas.
+
+## Licença
+
+Livre: use, copie, mude e distribua como quiser, sem pedir nem dar crédito. Veja [LICENSE](LICENSE).
