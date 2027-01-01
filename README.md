@@ -1,50 +1,34 @@
 # Karaokê
 
-App de Windows para gravar a própria voz cantando por cima de qualquer música que esteja tocando no PC, ajustar o som e salvar em MP3.
+Cante por cima de qualquer música que esteja tocando no seu PC, ajuste o som e salve em MP3.
 
 ![Tela do Karaokê](docs/tela.png)
 
-## O que faz
-
-- Grava a voz e o som do PC em arquivos separados, então dá para mudar o volume de cada um depois.
-- Toca a sua voz no fone enquanto você canta.
-- Ajusta voz, música, eco e atraso enquanto a gravação toca.
-- No **Avançado**, tem autotune e oito efeitos: compressor, limpar ruído, suavizar o S, brilho, calor, voz dobrada, tamanho do eco e abrir espaço.
-- Salva vários MP3 da mesma gravação, cada um com seus ajustes.
-
 ## Instalar
 
-1. Baixe o **Instalar-Karaoke.exe** na página de Releases.
-2. Abra e clique em **Instalar**.
+1. Baixe o **Instalar-Karaoke.exe** [nesta página](https://github.com/MatheusFinatto/karaoke/releases/latest).
+2. Abra o arquivo e clique em **Instalar**.
 
-Não precisa ser administrador. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**: o aviso aparece porque o programa não tem assinatura digital.
+O Windows pode mostrar o aviso "O Windows protegeu o computador", porque o programa ainda não é conhecido por ele. Clique em **Mais informações** e depois em **Executar assim mesmo**.
 
-Para remover, vá em Configurações, Aplicativos. Suas gravações não são apagadas.
+Funciona no Windows 11.
 
-Feito e testado no Windows 11 de 64 bits.
+## Como usar
+
+1. Coloque um fone e deixe a música pronta, no YouTube por exemplo.
+2. Clique em **Gravar**, solte a música e cante.
+3. Quando terminar, pare a gravação e ouça como ficou.
+4. Ajuste o volume da voz, da música e o eco. Dá para mexer enquanto toca.
+5. Salve em MP3.
+
+Você pode salvar vários MP3 da mesma gravação, cada um com um som diferente.
+
+Quer brincar mais? No **Avançado** tem afinação automática (autotune) e outros efeitos para a voz. O **i** ao lado de cada nome explica o que ele faz.
+
 ## Onde ficam as gravações
 
-Em `Músicas\Karaoke`, uma pasta para cada gravação. Excluir pelo app manda a pasta para a Lixeira.
+Na pasta **Músicas**, dentro de **Karaoke**. Se você excluir uma gravação pelo app, ela vai para a Lixeira.
 
-## Compilar
+## Remover
 
-Usa o compilador que já vem no Windows, sem instalar nada:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\compilar.ps1
-```
-
-O programa e o instalador saem em `pacote\`. Para testar, depois de compilar:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-tela,t-av,t-mp3,t-gravar,t-janela,t-delay'
-```
-
-Os testes usam gravações falsas e uma área de trabalho separada. `t-gravar` e `t-delay` usam o microfone de verdade.
-
-## Código
-
-- `src/EscutarMic.cs`: microfone e gravação
-- `src/Janela.cs`: tela, tocador, efeitos, autotune e MP3
-- `src/tela.xaml`: desenho da tela
-- `instalador/`: instalador e desinstalador
+Abra as **Configurações** do Windows, entre em **Aplicativos** e desinstale o Karaokê. Suas gravações não são apagadas.

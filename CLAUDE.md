@@ -1,0 +1,40 @@
+# Karaokê
+
+App de Windows (WPF, .NET Framework) que grava voz e som do PC, ajusta e salva em MP3. O README é para usuário leigo; tudo que é técnico fica aqui.
+
+## Compilar
+
+Usa o `csc.exe` que já vem no Windows, sem instalar nada:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\compilar.ps1
+```
+
+Gera `pacote\EscutarMic.exe` (o app) e `pacote\Instalar-Karaoke.exe` (o instalador, com o app dentro). A pasta `pacote\` não vai para o git; na release vai só o instalador.
+
+## Testar
+
+Depois de compilar:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-tela,t-av,t-mp3,t-gravar,t-janela,t-delay,t-instalar,t-sair'
+```
+
+- Rodam em paralelo, com gravações falsas e numa área de trabalho separada. O resultado de cada um fica em `testes\saida-<nome>.txt`.
+- `t-gravar` e `t-delay` usam o microfone de verdade. O `t-delay` tranca o mic por alguns segundos: não rode durante uma ligação ou gravação.
+- A área separada não serve para medir fluidez nem arrastar com o mouse.
+
+## Código
+
+- `src/EscutarMic.cs`: microfone e gravação
+- `src/Janela.cs`: tela, tocador, efeitos, autotune e MP3
+- `src/tela.xaml`: desenho da tela
+- `instalador/`: instalador e desinstalador
+
+## Cuidados
+
+- O compilador só aceita C# 5: nada de `$""`, `?.` ou `out var`.
+- Arquivos `.ps1` e `.cs` com acento precisam ser UTF-8 com BOM.
+- Nunca altere nem apague as gravações em `Músicas\Karaoke`.
+- Por padrão o app divide o microfone com os outros programas. Só o botão **Menor delay** pode trancar o mic.
+- As barras da onda são pintadas como imagem. Não volte a desenhar uma forma por barra, porque a tela trava.
