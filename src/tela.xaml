@@ -200,7 +200,10 @@
                 <StackPanel Orientation="Horizontal"><TextBlock x:Name="renomearIcone" Text="&#xE70F;" FontFamily="{StaticResource Icones}" FontSize="14" VerticalAlignment="Center"/><TextBlock x:Name="renomearTexto" Text="Dar um nome" Margin="8,0,0,0"/></StackPanel>
               </Button>
             </Grid>
-            <Button x:Name="mais" Grid.Column="1" Style="{StaticResource Icone}" Content="&#xE712;" ToolTip="Mais opções" AutomationProperties.Name="Mais opções"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <Button x:Name="porCima" Style="{StaticResource Quieto}" Margin="8,0,2,0" ToolTip="Toca esta gravação no fone enquanto grava sua voz" AutomationProperties.Name="Cantar por cima"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE720;" FontFamily="{StaticResource Icones}" FontSize="16" VerticalAlignment="Center"/><TextBlock Text="Cantar por cima" Margin="9,0,0,0"/></StackPanel></Button>
+              <Button x:Name="mais" Style="{StaticResource Icone}" Content="&#xE712;" ToolTip="Mais opções" AutomationProperties.Name="Mais opções"/>
+            </StackPanel>
             <TextBlock x:Name="info" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             <Border x:Name="lugarOnda" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,16,0,0"/>
           </Grid>

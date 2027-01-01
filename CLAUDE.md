@@ -17,11 +17,12 @@ Gera `pacote\EscutarMic.exe` (o app) e `pacote\Instalar-Karaoke.exe` (o instalad
 Depois de compilar:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-tela,t-av,t-mp3,t-gravar,t-janela,t-delay,t-instalar,t-sair'
+powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-tela,t-av,t-mp3,t-gravar,t-cima,t-cima-queda,t-janela,t-instalar,t-sair'
+powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-delay'
 ```
 
 - Rodam em paralelo, com gravações falsas e numa área de trabalho separada. O resultado de cada um fica em `testes\saida-<nome>.txt`.
-- `t-gravar` e `t-delay` usam o microfone de verdade. O `t-delay` tranca o mic por alguns segundos: não rode durante uma ligação ou gravação.
+- `t-gravar`, `t-cima`, `t-cima-queda` e `t-delay` usam o microfone de verdade. O `t-delay` tranca o mic por alguns segundos: rode sozinho e nunca durante uma ligação ou gravação.
 - A área separada não serve para medir fluidez nem arrastar com o mouse.
 
 ## Código
@@ -37,4 +38,5 @@ powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-tela,t-av,t-mp3
 - Arquivos `.ps1` e `.cs` com acento precisam ser UTF-8 com BOM.
 - Nunca altere nem apague as gravações em `Músicas\Karaoke`.
 - Por padrão o app divide o microfone com os outros programas. Só o botão **Menor delay** pode trancar o mic.
+- Em **Cantar por cima**, a base sai pela linha de áudio do microfone (`Gravador.Fundo`), que anota a hora em que cada bloco toca. É isso que alinha a voz; não toque a base pelo `Toque`.
 - As barras da onda são pintadas como imagem. Não volte a desenhar uma forma por barra, porque a tela trava.

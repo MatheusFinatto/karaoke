@@ -253,6 +253,7 @@ public class AoAtivar : IAoAtivar, IAgileObject
 }
 
 // Grava a voz (vinda do microfone que ja esta aberto) e o som do PC sem este programa, na mesma linha do tempo.
+// Com um fundo (cantar por cima), a musica e o proprio fundo, no horario em que cada pedaco sai no fone; o som do PC fica de fora.
 class Gravador
 {
     [DllImport("mmdevapi.dll", ExactSpelling = true)]
@@ -328,6 +329,25 @@ class Gravador
         }
     }
 
+    // Cantar por cima: a linha de audio toca o fundo (48 kHz, estereo) e anota o que tocou e quando; o disco fica para o outro fio
+    public short[] fundo; public volatile bool acabou; double ondeFundo;
+    readonly System.Collections.Generic.Queue<double[]> tocados = new System.Collections.Generic.Queue<double[]>(8192);
+    public void Fundo(float[] sai, int n, int canais, int taxa, double ouvido)
+    {
+        if (parar) return;
+        long de = (long)ondeFundo, total = fundo.Length / 2; double passo = 48000.0 / taxa;
+        for (int i = 0; i < n; i++, ondeFundo += passo)
+        {
+            long b = (long)ondeFundo; if (b + 1 >= total) continue;
+            float t = (float)(ondeFundo - b), e = (fundo[b * 2] * (1 - t) + fundo[b * 2 + 2] * t) / 32768f, d = (fundo[b * 2 + 1] * (1 - t) + fundo[b * 2 + 3] * t) / 32768f;
+            if (canais == 1) sai[i] = Math.Max(-1f, Math.Min(1f, sai[i] + (e + d) / 2));
+            else { sai[i * canais] = Math.Max(-1f, Math.Min(1f, sai[i * canais] + e)); sai[i * canais + 1] = Math.Max(-1f, Math.Min(1f, sai[i * canais + 1] + d)); }
+        }
+        long ate = (long)ondeFundo;
+        lock (trava) tocados.Enqueue(new[] { de, ate - de, ouvido });
+        if (!acabou && ate > total + 14400) { acabou = true; EscutarMic.Pedir(6); } // tocou tudo: para sozinho
+    }
+
     public void Comecar() { fio = new Thread(Rodar); fio.IsBackground = true; fio.Priority = ThreadPriority.AboveNormal; fio.Start(); }
     public bool Terminar() { parar = true; return fio.Join(60000) && erro == null; }
 
@@ -358,6 +378,8 @@ class Gravador
         string cru = null;
         try
         {
+            if (fundo == null)
+            {
             pc = AbrirSomDoPc();
             IntPtr fmt = Marshal.AllocCoTaskMem(18); // 48 kHz, estereo, 16 bits
             Marshal.WriteInt16(fmt, 0, 1); Marshal.WriteInt16(fmt, 2, 2); Marshal.WriteInt32(fmt, 4, 48000); Marshal.WriteInt32(fmt, 8, 192000);
@@ -367,6 +389,7 @@ class Gravador
             Ok(pc.SetEventHandle(evento.SafeWaitHandle.DangerousGetHandle()), "evento");
             object o; Guid g = typeof(IAudioCaptureClient).GUID;
             Ok(pc.GetService(ref g, out o), "captura"); cap = (IAudioCaptureClient)o;
+            }
 
             pasta = Path.Combine(EscutarMic.PastaKaraoke(), DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss"));
             Directory.CreateDirectory(pasta);
@@ -375,7 +398,7 @@ class Gravador
             mus = new Trilha { canais = 2, taxa = 48000, arq = new FileStream(Path.Combine(pasta, "musica.wav"), FileMode.Create, FileAccess.ReadWrite, FileShare.Read, 1 << 16) };
             Cabecalho(mus.arq, 2, 0);
 
-            Ok(pc.Start(), "iniciar som do PC");
+            if (pc != null) Ok(pc.Start(), "iniciar som do PC");
             voz.t0 = mus.t0 = Agora();
             iniciou.Set();
             var a = new short[48000 * 2]; var v = new short[TAM];
@@ -386,8 +409,8 @@ class Gravador
                 evento.WaitOne(20);
                 if (falhaEm > 0 && Agora() - mus.t0 > falhaEm) throw new IOException("teste de disco", unchecked((int)0x80070070));
                 if (Agora() - ultimoDisco > 1) { ultimoDisco = Agora(); voz.arq.Flush(); mus.arq.Flush(); } // se o app cair, perde no maximo 1 s
-                uint prox; int hr;
-                while ((hr = cap.GetNextPacketSize(out prox)) == 0 && prox > 0)
+                uint prox; int hr = 0;
+                while (cap != null && (hr = cap.GetNextPacketSize(out prox)) == 0 && prox > 0)
                 {
                     IntPtr dados; uint n; int fl; ulong pos, qpc;
                     Ok(cap.GetBuffer(out dados, out n, out fl, out pos, out qpc), "som do PC");
@@ -397,6 +420,15 @@ class Gravador
                     mus.Por(a, 0, (int)n, qpc > 0 ? qpc / 1e7 : Agora() - n / 48000.0);
                 }
                 Ok(hr, "som do PC");
+                while (fundo != null)
+                {
+                    double[] p;
+                    lock (trava) { if (tocados.Count == 0) break; p = tocados.Dequeue(); }
+                    int n = (int)p[1]; long de = (long)p[0] * 2, tem = Math.Max(0, Math.Min(n * 2, fundo.Length - de));
+                    if (a.Length < n * 2) a = new short[n * 2];
+                    Array.Clear(a, 0, n * 2); if (tem > 0) Array.Copy(fundo, de, a, 0, tem);
+                    mus.Por(a, 0, n, p[2]);
+                }
                 while (true)
                 {
                     double[] p;
@@ -731,6 +763,13 @@ public static partial class EscutarMic
                     for (int k = 0; k < cs && k < 2; k++) sai[i * cs + k] += s;
                 }
 
+                var gf = gravador;
+                if (gf != null && gf.fundo != null && gf.iniciou.WaitOne(0))
+                {
+                    ulong pf, qf; bool sabe = relogio.GetPosition(out pf, out qf) == 0 && pf > 0; // quando este bloco vai sair no fone
+                    gf.Fundo(sai, q, cs, saida.taxa, sabe ? qf / 1e7 + (double)enviados / saida.taxa - (double)pf / freq : Gravador.Agora() + (double)cheio / saida.taxa);
+                }
+
                 hr = render.GetBuffer((uint)q, out dados);
                 if (hr != 0) throw new Exception("saida 0x" + hr.ToString("X8"));
                 Marshal.Copy(sai, 0, dados, q * cs);
@@ -858,17 +897,24 @@ public static partial class EscutarMic
     }
 
     // Um bipe agudo = gravando; um bipe grave = parou e salvou; som de erro do Windows = falhou
-    static void ComecarGravacao()
+    static volatile Func<short[]> fundoPedido; public static volatile bool PorCima;
+    public static void CantarPorCima(Func<short[]> fundo) { fundoPedido = fundo; Pedir(7); }
+
+    static void ComecarGravacao(Func<short[]> preparar)
     {
         try { if (new DriveInfo(Path.GetPathRoot(PastaKaraoke())).AvailableFreeSpace < 200L << 20) { falha = Explicar("0x80070070"); throw new IOException("disco"); } } catch (ArgumentException) { }
-        fase = 1; falha = null;
+        PorCima = preparar != null; fase = 1; falha = null;
+        short[] fundo = null;
+        if (preparar != null)
+            try { fundo = preparar(); if (fundo.Length == 0) throw new Exception("vazia"); }
+            catch (Exception) { fase = 0; falha = "Não consegui abrir essa gravação para tocar. Tente de novo."; throw; }
         ligouParaGravar = !ligado;
         if (!ligado) Ligar();
         for (int i = 0; i < 60 && !capturando; i++) Thread.Sleep(50);
         if (!capturando) { if (ligouParaGravar) Desligar(); fase = 0; falha = Explicar(ultimoErro ?? "mic"); throw new Exception("microfone"); }
         micGravacao = Fluxo.IdPadrao(1);
         bipe = 880; Thread.Sleep(300);
-        var g = new Gravador();
+        var g = new Gravador { fundo = fundo };
         g.Comecar();
         gravador = g;
         if (!g.iniciou.WaitOne(8000)) { gravador = null; g.Terminar(); micGravacao = null; if (ligouParaGravar) Desligar(); fase = 0; falha = Explicar(g.erro); throw new Exception("gravador"); }
@@ -937,9 +983,11 @@ public static partial class EscutarMic
                     int id = msg.wParam.ToInt32();
                     if (id == 4) { if (ligado && gravador == null) Desligar(); continue; }
                     if (id == 5) { if (gravador != null && gravador.erro != null) PararGravacao(); continue; }
+                    if (id == 6) { if (gravador != null && gravador.acabou) PararGravacao(); continue; }
+                    if (id == 7) { var f = fundoPedido; fundoPedido = null; if (gravador == null && f != null) ComecarGravacao(f); continue; }
                     if (id != 1)
                     {
-                        if (gravador == null) { ComecarGravacao(); continue; }
+                        if (gravador == null) { ComecarGravacao(null); continue; }
                         string pasta = gravador.pasta;
                         PararGravacao();
                         if (id == 3 && pasta != null) System.Diagnostics.Process.Start("explorer.exe", "\"" + pasta + "\"");

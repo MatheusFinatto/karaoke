@@ -398,10 +398,23 @@ public class Mistura
         return op.GetResults();
     }
 
+    static Mistura Montar(string pasta, double voz, double musica, double eco, int atraso, int[] efeitos, int afina, int tom)
+    {
+        var x = new Mistura(pasta) { Voz = (float)voz, Musica = (float)musica, Eco = (float)eco, Atraso = atraso, Efeitos = efeitos ?? Estudio.Padrao }; x.Afinar(afina, tom); return x;
+    }
+
+    // O mesmo som do Tocar, inteiro na memoria, para cantar por cima
+    public static short[] Inteira(string pasta, double voz, double musica, double eco, int atraso, int[] efeitos, int afina, int tom)
+    {
+        var x = Montar(pasta, voz, musica, eco, atraso, efeitos, afina, tom); var r = new short[x.Total * 2]; var s = new short[9600]; int n, ja = 0;
+        while ((n = x.Gerar(s, 4800)) > 0) { Array.Copy(s, 0, r, ja, n * 2); ja += n * 2; }
+        return r;
+    }
+
     // O mesmo som do Tocar, gravado num arquivo
     public static void Fazer(string pasta, string saida, double voz, double musica, double eco, int atraso, int[] efeitos = null, int afina = 0, int tom = -1)
     {
-        var x = new Mistura(pasta) { Voz = (float)voz, Musica = (float)musica, Eco = (float)eco, Atraso = atraso, Efeitos = efeitos ?? Estudio.Padrao }; x.Afinar(afina, tom);
+        var x = Montar(pasta, voz, musica, eco, atraso, efeitos, afina, tom);
         using (var w = new BinaryWriter(new FileStream(saida, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16)))
         {
             uint dados = (uint)(x.Total * 4);
@@ -799,6 +812,7 @@ public class Janela : Window
         Achar<Button>("minimizar").Click += delegate { WindowState = WindowState.Minimized; }; Achar<Button>("fechar").Click += delegate { Close(); }; maximizar.Click += delegate { AlternarTamanho(); }; StateChanged += delegate { Encaixar(); };
         Achar<Button>("ajustar").Click += delegate { Painel(!painel.IsVisible); }; Achar<Button>("painelFechar").Click += delegate { Painel(false); }; nome.MouseLeftButtonUp += delegate { Renomear(); };
         gravar.Click += delegate { Pausar(); EscutarMic.falha = null; EscutarMic.Pedir(2); };
+        Achar<Button>("porCima").Click += delegate { CantarPorCima(); };
         parar.Click += delegate { if (EscutarMic.fase == 2) EscutarMic.Pedir(2); };
         RoutedEventHandler trocou = delegate { if (ouvir.IsChecked != EscutarMic.Ligado) { EscutarMic.falha = null; EscutarMic.Pedir(1); } }; ouvir.Checked += trocou; ouvir.Unchecked += trocou;
         RoutedEventHandler calou = delegate { if (palcoOuvir.IsChecked != (EscutarMic.Ligado && !EscutarMic.mudo)) EscutarMic.Pedir(1); }; palcoOuvir.Checked += calou; palcoOuvir.Unchecked += calou;
@@ -814,9 +828,9 @@ public class Janela : Window
         lista.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(delegate(object o, RoutedEventArgs e) { var b = e.OriginalSource as Button; if (b != null) Excluir(b.DataContext as Item); }));
         lista.KeyDown += delegate(object o, KeyEventArgs e) { if (e.Key == Key.Delete) { Excluir(Atual); e.Handled = true; } };
         var menu = new ContextMenu { Style = (Style)raiz.FindResource("Menu"), HasDropShadow = true };
-        Menu(menu, "Renomear", Renomear); Menu(menu, "Salvar em MP3", Salvar); Menu(menu, "Abrir pasta", AbrirPasta); Menu(menu, "Excluir", delegate { Excluir(Atual); });
+        Menu(menu, "Cantar por cima", CantarPorCima); Menu(menu, "Renomear", Renomear); Menu(menu, "Salvar em MP3", Salvar); Menu(menu, "Abrir pasta", AbrirPasta); Menu(menu, "Excluir", delegate { Excluir(Atual); });
         lista.ContextMenu = menu; lista.ContextMenuOpening += delegate(object o, ContextMenuEventArgs e) { if (Atual == null) e.Handled = true; };
-        var opcoes = new ContextMenu { Style = (Style)raiz.FindResource("Menu"), HasDropShadow = true }; Menu(opcoes, "Renomear", Renomear); Menu(opcoes, "Abrir pasta", AbrirPasta); Menu(opcoes, "Excluir", delegate { Excluir(Atual); });
+        var opcoes = new ContextMenu { Style = (Style)raiz.FindResource("Menu"), HasDropShadow = true }; Menu(opcoes, "Cantar por cima", CantarPorCima); Menu(opcoes, "Renomear", Renomear); Menu(opcoes, "Abrir pasta", AbrirPasta); Menu(opcoes, "Excluir", delegate { Excluir(Atual); });
         Achar<Button>("mais").Click += delegate { opcoes.PlacementTarget = Achar<Button>("mais"); opcoes.Placement = PlacementMode.Bottom; AbrirMenu(opcoes); };
 
         Achar<Button>("salvarMais").Click += delegate
@@ -1002,7 +1016,7 @@ public class Janela : Window
             string t = Onda.Tempo(Math.Min(onda.Pos, Atual != null ? Atual.Quadros : onda.Pos)); if (agora.Text != t) agora.Text = t;
         }
         string ic = tocando ? PAUSA : PLAY; if ((string)tocar.Content != ic) { tocar.Content = ic; AutomationProperties.SetName(tocar, tocando ? "Pausar" : "Tocar"); }
-        salvar.IsEnabled = !ocupado && Atual != null;
+        salvar.IsEnabled = !ocupado && Atual != null; Achar<Button>("porCima").IsEnabled = som != null; Ver(Achar<Button>("porCima"), !editor.IsVisible && (!painel.IsVisible || Achar<Border>("lugarOnda").ActualWidth >= 500)); // sem espaco, fica so no menu
         if (ja - sujoDesde > TimeSpan.FromSeconds(0.6) && sujoDesde != DateTime.MaxValue) GuardarAjustes();
         if ((recado.IsVisible || pendente != null) && ja > recadoAte && !recado.IsMouseOver) { FecharRecado(); ConfirmarExclusao(); }
     }
@@ -1022,7 +1036,7 @@ public class Janela : Window
         string a = ""; bool grave = false;
         if (ja - micEm > TimeSpan.FromSeconds(0.9)) { a = "O microfone caiu. Reconecte o cabo USB: a música segue gravando e sua voz volta sozinha."; grave = true; }
         else if (ja - estourouEm < TimeSpan.FromSeconds(3)) a = "Sua voz está estourando. Afaste-se um pouco do microfone.";
-        else if (ja - musicaEm > TimeSpan.FromSeconds(4)) a = "Pode soltar a música. Ainda não ouvi nada do PC.";
+        else if (!EscutarMic.PorCima && ja - musicaEm > TimeSpan.FromSeconds(4)) a = "Pode soltar a música. Ainda não ouvi nada do PC.";
         else if (ja - vozEm > TimeSpan.FromSeconds(12)) a = "Não estou ouvindo sua voz. O microfone está ligado?";
         if (palcoAvisoTexto.Text != a) { palcoAvisoTexto.Text = a; palcoAviso.Background = a == "" ? Brushes.Transparent : grave ? Pincel.De(138, 34, 50) : Pincel.De(56, 56, 56); }
     }
@@ -1140,6 +1154,15 @@ public class Janela : Window
     {
         if (som == null) return; q = Math.Max(0, Math.Min(som.Total, q));
         som.Pular(q, tocando); buscado = q; buscadoAte = DateTime.Now.AddMilliseconds(tocando ? 180 : 0); onda.Pos = q;
+    }
+
+    // Toca esta gravacao no fone, do jeito que esta ajustada, e grava uma nova com ela no lugar da musica
+    void CantarPorCima()
+    {
+        var i = Atual; if (i == null || som == null || EscutarMic.fase != 0) return;
+        Pausar(); GuardarAjustes(); FecharEditor(); EscutarMic.falha = null;
+        string pasta = i.Pasta; var efeitos = (int[])i.Efeitos.Clone(); int vz = i.Voz, mu = i.Musica, ec = i.Eco, at = i.Atraso, afina = i.Afina, tom = i.Tom;
+        EscutarMic.CantarPorCima(delegate { return Mistura.Inteira(pasta, vz / 100.0, mu / 100.0, ec / 100.0, at, efeitos, afina, tom); });
     }
 
     void Salvar() { Salvar(false); }
