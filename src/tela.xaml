@@ -1,0 +1,303 @@
+﻿<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="#202020" TextElement.Foreground="#FFFFFF" TextElement.FontFamily="Segoe UI Variable Text, Segoe UI" TextElement.FontSize="14" UseLayoutRounding="True">
+  <Grid.Resources>
+    <SolidColorBrush x:Key="Fundo" Color="#202020"/>
+    <SolidColorBrush x:Key="Conteudo" Color="#272727"/>
+    <SolidColorBrush x:Key="Alto" Color="#373737"/>
+    <SolidColorBrush x:Key="Borda" Color="#1B1B1B"/>
+    <SolidColorBrush x:Key="Trilho" Color="#8F8F8F"/>
+    <SolidColorBrush x:Key="Texto" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Fraco" Color="#ABABAB"/>
+    <SolidColorBrush x:Key="Vivo" Color="#EE5A70"/>
+    <SolidColorBrush x:Key="Vermelho" Color="#D13650"/>
+    <FontFamily x:Key="Icones">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+    <Style x:Key="Foco"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+      <Rectangle Stroke="White" StrokeThickness="2" RadiusX="7" RadiusY="7" Margin="-3"/>
+    </ControlTemplate></Setter.Value></Setter></Style>
+
+    <Style x:Key="Botao" TargetType="Button">
+      <Setter Property="Background" Value="#323232"/>
+      <Setter Property="Foreground" Value="{StaticResource Texto}"/>
+      <Setter Property="Padding" Value="13,0"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="Tag" Value="5"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Grid x:Name="tudo">
+          <Border Background="{TemplateBinding Background}" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+          <Border x:Name="luz" Background="White" Opacity="0" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+          <ContentPresenter x:Name="dentro" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="luz" Storyboard.TargetProperty="Opacity" To="0.08" Duration="0:0:0.1"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="luz" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="dentro" Property="Opacity" Value="0.7"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="tudo" Property="Opacity" Value="0.45"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Quieto" TargetType="Button" BasedOn="{StaticResource Botao}"><Setter Property="Background" Value="Transparent"/></Style>
+    <Style x:Key="Icone" TargetType="Button" BasedOn="{StaticResource Quieto}">
+      <Setter Property="FontFamily" Value="{StaticResource Icones}"/><Setter Property="FontSize" Value="15"/><Setter Property="Width" Value="36"/><Setter Property="Height" Value="36"/><Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style x:Key="Info" TargetType="Button" BasedOn="{StaticResource Icone}"><Setter Property="Foreground" Value="{StaticResource Fraco}"/><Setter Property="Width" Value="24"/><Setter Property="Height" Value="24"/><Setter Property="FontSize" Value="13"/><Setter Property="Margin" Value="3,0,0,0"/><Setter Property="Content" Value="&#xE946;"/><Setter Property="Cursor" Value="Help"/></Style>
+    <Style x:Key="Janela" TargetType="Button">
+      <Setter Property="Width" Value="46"/><Setter Property="Height" Value="32"/><Setter Property="Focusable" Value="False"/><Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="Transparent"/><Setter Property="FontFamily" Value="{StaticResource Icones}"/><Setter Property="FontSize" Value="10"/><Setter Property="Tag" Value="#2DFFFFFF"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="{TemplateBinding Background}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="Chave" TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{StaticResource Texto}"/><Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <StackPanel Orientation="Horizontal" Background="Transparent" MinHeight="36">
+          <Border x:Name="trilho" Width="40" Height="20" CornerRadius="10" Background="#2B2B2B" BorderBrush="#9A9A9A" BorderThickness="1" VerticalAlignment="Center">
+            <Ellipse x:Name="bola" Width="12" Height="12" Fill="#CFCFCF" HorizontalAlignment="Left" Margin="3,0,0,0"><Ellipse.RenderTransform><TranslateTransform x:Name="anda"/></Ellipse.RenderTransform></Ellipse>
+          </Border>
+          <ContentPresenter VerticalAlignment="Center" Margin="12,0,0,0"/>
+        </StackPanel>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True">
+            <Setter TargetName="trilho" Property="Background" Value="{StaticResource Vermelho}"/><Setter TargetName="trilho" Property="BorderBrush" Value="{StaticResource Vermelho}"/><Setter TargetName="bola" Property="Fill" Value="White"/>
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="anda" Storyboard.TargetProperty="X" To="20" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="anda" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="LadoCheio" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="IsTabStop" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Grid Background="Transparent"><Border Height="4" CornerRadius="2" Background="{TemplateBinding Foreground}" Margin="0,0,-8,0"/></Grid></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="LadoVazio" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="IsTabStop" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Grid Background="Transparent"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Bola" TargetType="Thumb"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
+      <Grid Width="20" Height="28" Background="Transparent"><Ellipse Width="20" Height="20" Fill="#454545"/><Ellipse Width="11" Height="11" Fill="{StaticResource Vivo}" RenderTransformOrigin="0.5,0.5"><Ellipse.RenderTransform><ScaleTransform x:Name="e"/></Ellipse.RenderTransform></Ellipse></Grid>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="e" Storyboard.TargetProperty="ScaleX" To="1.25" Duration="0:0:0.1"/><DoubleAnimation Storyboard.TargetName="e" Storyboard.TargetProperty="ScaleY" To="1.25" Duration="0:0:0.1"/></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="e" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.15"/><DoubleAnimation Storyboard.TargetName="e" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Regua" TargetType="Slider">
+      <Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="IsSnapToTickEnabled" Value="True"/><Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/><Setter Property="Foreground" Value="{StaticResource Vivo}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+        <Grid Background="Transparent" Height="28">
+          <Border Height="4" CornerRadius="2" Background="{StaticResource Trilho}"/>
+          <Track x:Name="PART_Track">
+            <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource LadoCheio}" Foreground="{TemplateBinding Foreground}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
+            <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource LadoVazio}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
+            <Track.Thumb><Thumb Style="{StaticResource Bola}"/></Track.Thumb>
+          </Track>
+        </Grid>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <!-- Botao que sobe e desce, como numa mesa de som -->
+    <Style x:Key="SobeCheio" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="IsTabStop" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Grid Background="Transparent"><Border Width="4" CornerRadius="2" Background="{TemplateBinding Foreground}" Margin="0,-8,0,0"/></Grid></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Tampa" TargetType="Thumb"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
+      <Grid Width="50" Height="30" Background="Transparent"><Border CornerRadius="7" Background="#2F2F2F"/><Border CornerRadius="5" Background="#1C1C1C" Margin="3,5,3,1"/><Border CornerRadius="5" Background="{TemplateBinding Background}" Margin="3"/><Border x:Name="luz" CornerRadius="5" Background="White" Opacity="0" Margin="3"/><Rectangle Width="22" Height="2" RadiusX="1" RadiusY="1" Fill="White"/></Grid>
+      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="luz" Property="Opacity" Value="0.14"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="luz" Property="Opacity" Value="0.06"/></Trigger></ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Fader" TargetType="Slider">
+      <Setter Property="Orientation" Value="Vertical"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="IsSnapToTickEnabled" Value="True"/><Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/><Setter Property="Width" Value="54"/><Setter Property="Height" Value="110"/><Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+        <Grid Background="Transparent">
+          <Rectangle Width="7" Height="1" Fill="#6A6A6A" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,15,0,0"/><Rectangle Width="7" Height="1" Fill="#6A6A6A" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,15,2,0"/><Rectangle Width="7" Height="1" Fill="#6A6A6A" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,35,0,0"/><Rectangle Width="7" Height="1" Fill="#6A6A6A" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,35,2,0"/><Rectangle Width="7" Height="1" Fill="#6A6A6A" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,55,0,0"/><Rectangle Width="7" Height="1" Fill="#6A6A6A" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,55,2,0"/><Rectangle Width="7" Height="1" Fill="#6A6A6A" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,75,0,0"/><Rectangle Width="7" Height="1" Fill="#6A6A6A" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,75,2,0"/><Rectangle Width="7" Height="1" Fill="#6A6A6A" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,95,0,0"/><Rectangle Width="7" Height="1" Fill="#6A6A6A" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,95,2,0"/>
+          <Border Width="4" CornerRadius="2" Background="#5A5A5A"/>
+          <Track x:Name="PART_Track" Orientation="Vertical">
+            <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SobeCheio}" Foreground="{TemplateBinding Foreground}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
+            <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource LadoVazio}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
+            <Track.Thumb><Thumb Style="{StaticResource Tampa}" Background="{TemplateBinding Background}"/></Track.Thumb>
+          </Track>
+        </Grid>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <!-- Botao giratorio: o arco e o ponteiro sao girados pelo codigo (class Giro) -->
+    <Style x:Key="Botaozinho" TargetType="Slider">
+      <Setter Property="IsSnapToTickEnabled" Value="True"/><Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/><Setter Property="Width" Value="52"/><Setter Property="Height" Value="50"/><Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="Cursor" Value="SizeNS"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+        <Canvas Background="Transparent">
+          <Path Canvas.Left="1" Data="M9.444,40.556 A22,22 0 1 1 40.556,40.556" Stroke="#565656" StrokeThickness="3.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+          <Path x:Name="arco" Canvas.Left="1" Stroke="{StaticResource Vivo}" StrokeThickness="3.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+          <Ellipse x:Name="disco" Canvas.Left="10" Canvas.Top="9" Width="32" Height="32" Fill="#4A4A4A"/>
+          <Rectangle x:Name="ponteiro" Canvas.Left="24.5" Canvas.Top="11.5" Width="3" Height="9" RadiusX="1.5" RadiusY="1.5" Fill="White"/>
+        </Canvas>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="disco" Property="Fill" Value="#5C5C5C"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="10"/><Setter Property="MinWidth" Value="10"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+        <Track x:Name="PART_Track" IsDirectionReversed="True"><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"><Border Background="{StaticResource Trilho}" CornerRadius="1.5" Margin="5,2,2,2"/></Border></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="Linha" TargetType="ListBoxItem">
+      <Setter Property="FocusVisualStyle"><Setter.Value><Style><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Stroke="White" StrokeThickness="2" RadiusX="6" RadiusY="6" Margin="1,1,1,7"/></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Nome}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Grid Margin="0,0,0,6" Height="66">
+          <Border x:Name="b" CornerRadius="6" Background="{StaticResource Conteudo}" BorderBrush="{StaticResource Borda}" BorderThickness="1"/>
+          <Border x:Name="marca" Width="3" Height="34" CornerRadius="1.5" Background="{StaticResource Vivo}" HorizontalAlignment="Left" Visibility="Hidden"/>
+          <ContentPresenter Margin="14,0,10,0" VerticalAlignment="Center"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#2F2F2F"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Alto}"/><Setter TargetName="marca" Property="Visibility" Value="Visible"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <DataTemplate x:Key="Gravacao">
+      <Grid><Grid.RowDefinitions><RowDefinition Height="24"/><RowDefinition Height="20"/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding Nome}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Row="1" Text="{Binding Detalhe}" Foreground="{StaticResource Fraco}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Duracao}" Foreground="{StaticResource Fraco}" FontSize="13" Margin="8,0,4,0" HorizontalAlignment="Right"/>
+        <Button x:Name="lixo" Grid.Column="1" Style="{StaticResource Icone}" Width="28" Height="26" FontSize="14" Opacity="0" HorizontalAlignment="Right" Content="&#xE74D;" ToolTip="Excluir" AutomationProperties.Name="{Binding NomeExcluir}"/>
+      </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter TargetName="lixo" Property="Opacity" Value="1"/></DataTrigger>
+        <Trigger SourceName="lixo" Property="IsKeyboardFocused" Value="True"><Setter TargetName="lixo" Property="Opacity" Value="1"/></Trigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <Style x:Key="ItemMenu" TargetType="MenuItem">
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
+        <Border x:Name="b" CornerRadius="4" Padding="12,7,28,8" Background="Transparent"><ContentPresenter ContentSource="Header"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="b" Property="Background" Value="#3D3D3D"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Menu" TargetType="ContextMenu">
+      <Setter Property="ItemContainerStyle" Value="{StaticResource ItemMenu}"/><Setter Property="Foreground" Value="{StaticResource Texto}"/><Setter Property="FontSize" Value="14"/><Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="#2C2C2C" BorderBrush="#474747" BorderThickness="1" CornerRadius="8" Padding="4"><ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><ItemsPresenter/></ScrollViewer></Border></ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Grid.Resources>
+  <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="80"/></Grid.RowDefinitions>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="264"/><ColumnDefinition/></Grid.ColumnDefinitions>
+
+  <!-- Esquerda: nome do app, gravacoes e volume da voz no fone -->
+  <Grid Margin="14,0,14,0">
+    <Grid.RowDefinitions><RowDefinition Height="56"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="4,13,0,0"><TextBlock Text="&#xE720;" FontFamily="{StaticResource Icones}" FontSize="14" Foreground="{StaticResource Vivo}" VerticalAlignment="Center"/><TextBlock Text="Karaokê" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center"/></StackPanel>
+    <ListBox Grid.Row="1" x:Name="lista" FocusVisualStyle="{x:Null}" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,-10,0" Foreground="{StaticResource Texto}" ItemContainerStyle="{StaticResource Linha}" ItemTemplate="{StaticResource Gravacao}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Suas gravações">
+      <ListBox.Template><ControlTemplate TargetType="ListBox"><ScrollViewer Focusable="False" VerticalScrollBarVisibility="Visible"><ItemsPresenter/></ScrollViewer></ControlTemplate></ListBox.Template>
+    </ListBox>
+    <StackPanel x:Name="ouvirMais" Grid.Row="2" Visibility="Collapsed" Margin="10,10,4,0">
+      <Grid><TextBlock Text="Volume no fone"/><TextBlock x:Name="volumeN" Foreground="{StaticResource Fraco}" HorizontalAlignment="Right"/></Grid>
+      <Slider x:Name="volume" Style="{StaticResource Regua}" Maximum="200" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Volume da minha voz no fone"/>
+      <CheckBox x:Name="menorDelay" Style="{StaticResource Chave}" Content="Menor delay" Margin="0,2,0,0" AutomationProperties.Name="Menor delay"/>
+      <TextBlock x:Name="delayTexto" Foreground="{StaticResource Fraco}" FontSize="12" TextWrapping="Wrap" Height="34"/>
+    </StackPanel>
+    <StackPanel x:Name="palcoMais" Grid.Row="2" Visibility="Collapsed" Margin="10,10,4,0">
+      <Grid><TextBlock Text="Volume no fone"/><TextBlock Text="{Binding Value, ElementName=palcoVolume, StringFormat={}{0:0}%}" Foreground="{StaticResource Fraco}" HorizontalAlignment="Right"/></Grid>
+      <Slider x:Name="palcoVolume" Style="{StaticResource Regua}" Maximum="200" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Volume da minha voz no fone durante a gravação"/>
+    </StackPanel>
+  </Grid>
+
+  <Border Grid.Column="1" Background="{StaticResource Conteudo}" BorderBrush="{StaticResource Borda}" BorderThickness="1,0,0,1">
+    <Grid>
+      <!-- Gravacao escolhida -->
+      <Grid x:Name="casa">
+        <Grid x:Name="vazia" Visibility="Collapsed"><StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+          <TextBlock Text="&#xE720;" FontFamily="{StaticResource Icones}" FontSize="44" Foreground="{StaticResource Vivo}" HorizontalAlignment="Center"/>
+          <TextBlock Text="Cante alguma coisa" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,18,0,6"/>
+          <TextBlock Text="Ponha o fone, clique em Gravar e solte a música." Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel></Grid>
+        <Grid x:Name="detalhe">
+          <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Grid Margin="24,44,24,12">
+            <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Grid HorizontalAlignment="Left"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <TextBlock x:Name="nome" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Background="Transparent"/>
+              <TextBox x:Name="editor" Visibility="Collapsed" Width="340" MaxLength="80" FontSize="18" FontWeight="SemiBold" Background="#1E1E1E" Foreground="White" CaretBrush="White" SelectionBrush="{StaticResource Vermelho}" BorderThickness="0" Height="38" Padding="6,0" VerticalContentAlignment="Center" AutomationProperties.Name="Nome da música"><TextBox.Template><ControlTemplate TargetType="TextBox"><Border Background="{TemplateBinding Background}" BorderBrush="{StaticResource Vivo}" BorderThickness="0,0,0,2" CornerRadius="4"><ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/></Border></ControlTemplate></TextBox.Template></TextBox>
+              <Button x:Name="renomear" Grid.Column="1" Style="{StaticResource Quieto}" Padding="11,0" Margin="4,0,0,0" Foreground="{StaticResource Fraco}" ToolTip="Renomear" AutomationProperties.Name="Renomear">
+                <StackPanel Orientation="Horizontal"><TextBlock x:Name="renomearIcone" Text="&#xE70F;" FontFamily="{StaticResource Icones}" FontSize="14" VerticalAlignment="Center"/><TextBlock x:Name="renomearTexto" Text="Dar um nome" Margin="8,0,0,0"/></StackPanel>
+              </Button>
+            </Grid>
+            <Button x:Name="mais" Grid.Column="1" Style="{StaticResource Icone}" Content="&#xE712;" ToolTip="Mais opções" AutomationProperties.Name="Mais opções"/>
+            <TextBlock x:Name="info" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <Border x:Name="lugarOnda" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,16,0,0"/>
+          </Grid>
+
+          <Border x:Name="painel" Grid.Column="1" Visibility="Collapsed" Width="332" Margin="0,44,12,12" Background="#2F2F2F" BorderBrush="{StaticResource Borda}" BorderThickness="1" CornerRadius="8">
+            <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+              <Grid Margin="22,10,10,6"><TextBlock Text="Ajustar som" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="restaurar" Style="{StaticResource Quieto}" Foreground="{StaticResource Fraco}" FontSize="13" Padding="10,0" Content="Restaurar"/><Button x:Name="painelFechar" Style="{StaticResource Icone}" FontSize="11" Content="&#xE8BB;" AutomationProperties.Name="Fechar ajustes"/></StackPanel></Grid>
+              <ScrollViewer x:Name="rolagem" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel Margin="22,2,12,0">
+                  <UniformGrid Columns="3" Margin="-8,0,2,0">
+                    <StackPanel><Slider x:Name="mVoz" Style="{StaticResource Fader}" Background="{StaticResource Vermelho}" Foreground="{StaticResource Vivo}" Minimum="0" Maximum="200" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Voz"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="7,7,0,0"><TextBlock Text="Voz" FontWeight="SemiBold" VerticalAlignment="Center"/><Button x:Name="iVoz" Style="{StaticResource Info}" Width="20" Margin="1,0,0,0"/></StackPanel><TextBlock x:Name="nVoz" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                    <StackPanel><Slider x:Name="mMusica" Style="{StaticResource Fader}" Background="#A0A0A0" Foreground="#C4C4C4" Minimum="0" Maximum="200" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Música"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="7,7,0,0"><TextBlock Text="Música" FontWeight="SemiBold" VerticalAlignment="Center"/><Button x:Name="iMusica" Style="{StaticResource Info}" Width="20" Margin="1,0,0,0"/></StackPanel><TextBlock x:Name="nMusica" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                    <StackPanel><Slider x:Name="mEco" Style="{StaticResource Fader}" Background="{StaticResource Vermelho}" Foreground="{StaticResource Vivo}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Eco"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="7,7,0,0"><TextBlock Text="Eco" FontWeight="SemiBold" VerticalAlignment="Center"/><Button x:Name="iEco" Style="{StaticResource Info}" Width="20" Margin="1,0,0,0"/></StackPanel><TextBlock x:Name="nEco" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                  </UniformGrid>
+                  <Border BorderBrush="#444444" BorderThickness="0,1,0,0" Margin="-22,9,-12,0"/>
+                  <Grid Margin="0,2,0,2">
+                    <Button x:Name="modo" Style="{StaticResource Quieto}" Height="40" Padding="0" HorizontalAlignment="Stretch" AutomationProperties.Name="Avançado"><Grid Width="{Binding ActualWidth, ElementName=modo}"><TextBlock Text="Avançado" FontWeight="SemiBold"/><TextBlock x:Name="modoSeta" Text="&#xE70D;" FontFamily="{StaticResource Icones}" FontSize="12" Foreground="{StaticResource Fraco}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"/></Grid></Button>
+                    <Button x:Name="sugestao" Visibility="Collapsed" Style="{StaticResource Quieto}" Foreground="#FF99A4" FontSize="13" Height="32" Padding="10,0" HorizontalAlignment="Right" Margin="0,0,24,0" Content="Usar sugestão" ToolTip="Põe um ponto de partida nos efeitos, menos no autotune"/>
+                  </Grid>
+                  <StackPanel x:Name="avancado" Visibility="Collapsed" Margin="-20,0,-10,0">
+                    <UniformGrid Columns="3">
+                      <StackPanel Margin="0,0,0,5"><Slider x:Name="mAfina" Style="{StaticResource Botaozinho}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Autotune"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="20"><TextBlock Text="Autotune" FontSize="12" VerticalAlignment="Center"/><Button x:Name="iAfina" Style="{StaticResource Info}" Width="16" Height="20" FontSize="11" Margin="0"/></StackPanel><TextBlock x:Name="nAfina" FontSize="12" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                      <StackPanel Margin="0,0,0,5"><Slider x:Name="mE0" Style="{StaticResource Botaozinho}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Compressor"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="20"><TextBlock Text="Compressor" FontSize="12" VerticalAlignment="Center"/><Button x:Name="iE0" Style="{StaticResource Info}" Width="16" Height="20" FontSize="11" Margin="0"/></StackPanel><TextBlock x:Name="nE0" FontSize="12" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                      <StackPanel Margin="0,0,0,5"><Slider x:Name="mE1" Style="{StaticResource Botaozinho}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Limpar ruído"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="20"><TextBlock Text="Limpar ruído" FontSize="12" VerticalAlignment="Center"/><Button x:Name="iE1" Style="{StaticResource Info}" Width="16" Height="20" FontSize="11" Margin="0"/></StackPanel><TextBlock x:Name="nE1" FontSize="12" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                      <StackPanel Margin="0,0,0,5"><Slider x:Name="mE2" Style="{StaticResource Botaozinho}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Suavizar o S"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="20"><TextBlock Text="Suavizar o S" FontSize="12" VerticalAlignment="Center"/><Button x:Name="iE2" Style="{StaticResource Info}" Width="16" Height="20" FontSize="11" Margin="0"/></StackPanel><TextBlock x:Name="nE2" FontSize="12" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                      <StackPanel Margin="0,0,0,5"><Slider x:Name="mE3" Style="{StaticResource Botaozinho}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Brilho"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="20"><TextBlock Text="Brilho" FontSize="12" VerticalAlignment="Center"/><Button x:Name="iE3" Style="{StaticResource Info}" Width="16" Height="20" FontSize="11" Margin="0"/></StackPanel><TextBlock x:Name="nE3" FontSize="12" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                      <StackPanel Margin="0,0,0,5"><Slider x:Name="mE4" Style="{StaticResource Botaozinho}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Calor"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="20"><TextBlock Text="Calor" FontSize="12" VerticalAlignment="Center"/><Button x:Name="iE4" Style="{StaticResource Info}" Width="16" Height="20" FontSize="11" Margin="0"/></StackPanel><TextBlock x:Name="nE4" FontSize="12" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                      <StackPanel Margin="0,0,0,5"><Slider x:Name="mE5" Style="{StaticResource Botaozinho}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Voz dobrada"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="20"><TextBlock Text="Voz dobrada" FontSize="12" VerticalAlignment="Center"/><Button x:Name="iE5" Style="{StaticResource Info}" Width="16" Height="20" FontSize="11" Margin="0"/></StackPanel><TextBlock x:Name="nE5" FontSize="12" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                      <StackPanel Margin="0,0,0,5"><Slider x:Name="mE6" Style="{StaticResource Botaozinho}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Tamanho do eco"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="20"><TextBlock Text="Tamanho do eco" FontSize="12" VerticalAlignment="Center"/><Button x:Name="iE6" Style="{StaticResource Info}" Width="16" Height="20" FontSize="11" Margin="0"/></StackPanel><TextBlock x:Name="nE6" FontSize="12" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                      <StackPanel Margin="0,0,0,5"><Slider x:Name="mE7" Style="{StaticResource Botaozinho}" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Abrir espaço"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="20"><TextBlock Text="Abrir espaço" FontSize="12" VerticalAlignment="Center"/><Button x:Name="iE7" Style="{StaticResource Info}" Width="16" Height="20" FontSize="11" Margin="0"/></StackPanel><TextBlock x:Name="nE7" FontSize="12" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                    </UniformGrid>
+                    <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                      <StackPanel Margin="0,0,0,5"><Slider x:Name="mAtraso" Style="{StaticResource Botaozinho}" Minimum="-400" Maximum="400" TickFrequency="10" SmallChange="10" LargeChange="50" AutomationProperties.Name="Atraso da voz"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="20"><TextBlock Text="Atraso da voz" FontSize="12" VerticalAlignment="Center"/><Button x:Name="iAtraso" Style="{StaticResource Info}" Width="16" Height="20" FontSize="11" Margin="0"/></StackPanel><TextBlock x:Name="nAtraso" FontSize="12" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center"/></StackPanel>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,10,5"><StackPanel Orientation="Horizontal"><TextBlock Text="Tom" FontSize="12" VerticalAlignment="Center"/><Button x:Name="iTom" Style="{StaticResource Info}" Width="18" Height="22" FontSize="11" Margin="2,0,0,0"/></StackPanel><Button x:Name="tom" Style="{StaticResource Botao}" Background="#3B3B3B" Height="32" Padding="12,0" Margin="0,3,0,0" HorizontalAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock x:Name="tomTexto" Text="Automático" FontSize="13"/><TextBlock Text="&#xE70D;" FontFamily="{StaticResource Icones}" FontSize="10" Margin="10,0,0,0" VerticalAlignment="Center"/></StackPanel></Button></StackPanel>
+                    </Grid>
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+          </Border>
+        </Grid>
+      </Grid>
+
+      <!-- Gravando -->
+      <Grid x:Name="palco" Visibility="Collapsed" Margin="24,44,24,12">
+        <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <TextBlock x:Name="palcoEstado" Text="Gravando" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <Border x:Name="lugarOndaViva" Grid.Row="1" Margin="0,16,0,0"/>
+        <Border x:Name="palcoAviso" Grid.Row="2" CornerRadius="6" Padding="16,11" Margin="0,12,0,0" MinHeight="42"><TextBlock x:Name="palcoAvisoTexto" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive"/></Border>
+      </Grid>
+
+      <Border x:Name="erro" Visibility="Collapsed" VerticalAlignment="Bottom" Background="#442726" Padding="48,9,10,9">
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="&#xEB90;" FontFamily="{StaticResource Icones}" FontSize="16" Foreground="#FF99A4" VerticalAlignment="Center" Margin="0,0,12,0"/><TextBlock x:Name="erroTexto" MaxWidth="600" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive"/></StackPanel>
+          <Button x:Name="erroFechar" Grid.Column="1" Style="{StaticResource Icone}" FontSize="11" Content="&#xE8BB;" AutomationProperties.Name="Fechar aviso"/></Grid>
+      </Border>
+      <Border x:Name="recado" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24,0,24,20" Background="#3A3A3A" BorderBrush="#4A4A4A" BorderThickness="1" CornerRadius="8" Padding="18,0,8,0" Height="48">
+        <StackPanel Orientation="Horizontal"><TextBlock x:Name="recadoTexto" VerticalAlignment="Center" Margin="0,0,10,0" MaxWidth="380" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/><Button x:Name="recadoBotao" Style="{StaticResource Quieto}" Foreground="#FF99A4" FontWeight="SemiBold"/></StackPanel>
+      </Border>
+    </Grid>
+  </Border>
+
+  <!-- Barra de baixo: Gravar e Parar ficam no mesmo lugar -->
+  <Grid Grid.Row="1" Grid.ColumnSpan="2">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <CheckBox x:Name="ouvir" Style="{StaticResource Chave}" Content="Ouvir minha voz" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="24,0,0,0" ToolTip="Sua voz no fone, na hora" AutomationProperties.Name="Ouvir minha voz no fone"/>
+    <CheckBox x:Name="palcoOuvir" Visibility="Collapsed" Style="{StaticResource Chave}" Content="Ouvir minha voz" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="24,0,0,0" AutomationProperties.Name="Ouvir minha voz no fone durante a gravação"/>
+    <StackPanel x:Name="grupoTocar" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,26,0">
+      <TextBlock x:Name="agora" Text="0:00" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock x:Name="fim" FontSize="16" Foreground="{StaticResource Fraco}" VerticalAlignment="Center"/>
+      <Button x:Name="tocar" Style="{StaticResource Botao}" Tag="24" Width="48" Height="48" Padding="0" Margin="18,0,0,0" FontFamily="{StaticResource Icones}" FontSize="17" AutomationProperties.Name="Tocar"/>
+    </StackPanel>
+    <Button x:Name="gravar" Grid.Column="1" Style="{StaticResource Botao}" Tag="28" Width="148" Height="56" Padding="0" Background="{StaticResource Vermelho}" AutomationProperties.Name="Gravar"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE720;" FontFamily="{StaticResource Icones}" FontSize="19" VerticalAlignment="Center"/><TextBlock Text="Gravar" FontSize="16" FontWeight="SemiBold" Margin="11,0,0,1" VerticalAlignment="Center"/></StackPanel></Button>
+    <Button x:Name="parar" Grid.Column="1" Visibility="Collapsed" Style="{StaticResource Botao}" Tag="28" Width="148" Height="56" Padding="0" Background="{StaticResource Vermelho}" ToolTip="Ctrl + Shift + Alt + R também para, sem sair da música" AutomationProperties.Name="Parar"><StackPanel Orientation="Horizontal"><Rectangle Width="14" Height="14" RadiusX="3" RadiusY="3" Fill="White" VerticalAlignment="Center"/><TextBlock Text="Parar" FontSize="16" FontWeight="SemiBold" Margin="12,0,0,1" VerticalAlignment="Center"/></StackPanel></Button>
+    <TextBlock x:Name="palcoTempo" Grid.Column="2" Visibility="Collapsed" Text="0:00" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="26,0,0,0"/>
+    <Grid x:Name="grupoSalvar" Grid.Column="2" Margin="18,0,20,0">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"><Button x:Name="salvar" Style="{StaticResource Quieto}" HorizontalAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74E;" FontFamily="{StaticResource Icones}" FontSize="16" VerticalAlignment="Center"/><TextBlock x:Name="salvarTexto" Text="Salvar MP3" Margin="9,0,0,0"/></StackPanel></Button><Button x:Name="salvarMais" Visibility="Collapsed" Style="{StaticResource Quieto}" Width="32" Padding="0" Margin="2,0,0,0" FontFamily="{StaticResource Icones}" FontSize="11" Content="&#xE70D;" ToolTip="Substituir em vez de criar outro" AutomationProperties.Name="Mais opções de MP3"/></StackPanel>
+      <Button x:Name="ajustar" Style="{StaticResource Quieto}" HorizontalAlignment="Right" AutomationProperties.Name="Ajustar som"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9E9;" FontFamily="{StaticResource Icones}" FontSize="16" VerticalAlignment="Center"/><TextBlock Text="Ajustar som" Margin="9,0,0,0"/></StackPanel></Button>
+    </Grid>
+  </Grid>
+
+  <StackPanel Grid.Column="1" x:Name="botoesJanela" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+    <Button x:Name="minimizar" Style="{StaticResource Janela}" Content="&#xE921;" AutomationProperties.Name="Minimizar"/><Button x:Name="maximizar" Style="{StaticResource Janela}" Content="&#xE922;" AutomationProperties.Name="Maximizar"/><Button x:Name="fechar" Style="{StaticResource Janela}" Tag="#C42B1C" Content="&#xE8BB;" AutomationProperties.Name="Fechar"/>
+  </StackPanel>
+  <Canvas x:Name="camada" Grid.RowSpan="2" Grid.ColumnSpan="2" IsHitTestVisible="False"><Border x:Name="dica" Visibility="Collapsed" Background="#3A3A3A" BorderBrush="#505050" BorderThickness="1" CornerRadius="8" Padding="16,12" Width="300"><StackPanel><TextBlock x:Name="dicaNome" FontWeight="SemiBold"/><TextBlock x:Name="dicaTexto" Foreground="#D6D6D6" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="19"/></StackPanel></Border></Canvas>
+</Grid>
