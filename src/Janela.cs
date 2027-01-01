@@ -19,6 +19,10 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+[assembly: System.Reflection.AssemblyTitle("Karaokê")]
+[assembly: System.Reflection.AssemblyProduct("Karaokê")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
 // Autotune: descobre a nota cantada a cada 10 ms e puxa so a voz para a nota certa do tom, mantendo o timbre (PSOLA)
 public class Afinador
 {
@@ -687,46 +691,27 @@ class Onda : FrameworkElement
         rotuloTexto = null; Mover(); Apontar();
     }
 }
-// Botoes da mesa: arrastar gira, rodinha ajusta de um em um passo, dois cliques voltam ao padrao
-static class Giro
+// Botoes da mesa: dois cliques voltam ao padrao. A rodinha rola o painel; so ajusta o botao se ele foi clicado antes ou se nao ha o que rolar
+static class Mesa
 {
-    const double CURSO = 170; static DateTime rolou = DateTime.MinValue;
-    public static void Rolagem(ScrollViewer r) { r.ScrollChanged += delegate(object o, ScrollChangedEventArgs e) { if (e.VerticalChange != 0) rolou = DateTime.Now; }; }
+    static ScrollViewer painel; static DateTime rolou = DateTime.MinValue;
+    public static void Rolagem(ScrollViewer r) { painel = r; r.ScrollChanged += delegate(object o, ScrollChangedEventArgs e) { if (e.VerticalChange != 0) rolou = DateTime.Now; }; }
 
-    public static void Ligar(Slider s, double padrao, bool gira)
+    public static void Ligar(Slider s, double padrao)
     {
         s.PreviewMouseWheel += delegate(object o, MouseWheelEventArgs e)
         {
-            if ((DateTime.Now - rolou).TotalMilliseconds < 400) return; // esta rolando o painel, nao mexendo no botao
+            if ((DateTime.Now - rolou).TotalMilliseconds < 400 || !s.IsKeyboardFocusWithin && painel.ScrollableHeight > 0) return;
             Por(s, s.Value + (e.Delta > 0 ? 1 : -1) * s.TickFrequency); e.Handled = true;
         };
-        double y = 0, x = 0, ini = 0; bool puxa = false;
         s.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(delegate(object o, MouseButtonEventArgs e)
         {
-            if (e.ClickCount == 2) { s.Focus(); Por(s, padrao); e.Handled = true; return; }
-            if (!gira) return;
-            s.Focus(); var p = e.GetPosition(Window.GetWindow(s)); x = p.X; y = p.Y; ini = s.Value; puxa = s.CaptureMouse(); e.Handled = true;
+            s.Focus(); if (e.ClickCount == 2) { Por(s, padrao); e.Handled = true; }
         }), true);
-        if (!gira) return;
-        s.PreviewMouseMove += delegate(object o, MouseEventArgs e) { if (!puxa) return; var p = e.GetPosition(Window.GetWindow(s)); Por(s, ini + ((y - p.Y) + (p.X - x)) / CURSO * (s.Maximum - s.Minimum)); };
-        s.PreviewMouseLeftButtonUp += delegate(object o, MouseButtonEventArgs e) { if (!puxa) return; puxa = false; s.ReleaseMouseCapture(); e.Handled = true; };
-        s.LostMouseCapture += delegate { puxa = false; };
-        s.ValueChanged += delegate { Desenhar(s); }; s.Loaded += delegate { Desenhar(s); }; Desenhar(s);
     }
 
     static void Por(Slider s, double v) { s.Value = Math.Max(s.Minimum, Math.Min(s.Maximum, Math.Round(v / s.TickFrequency) * s.TickFrequency)); }
-
-    static Point Em(double parte) { double a = (135 + 270 * parte) * Math.PI / 180; return new Point(25 + 22 * Math.Cos(a), 25 + 22 * Math.Sin(a)); }
-    static void Desenhar(Slider s)
-    {
-        s.ApplyTemplate(); var arco = s.Template == null ? null : s.Template.FindName("arco", s) as System.Windows.Shapes.Path; var pt = s.Template == null ? null : s.Template.FindName("ponteiro", s) as FrameworkElement; if (arco == null || pt == null) return;
-        double q = (s.Value - s.Minimum) / (s.Maximum - s.Minimum), zero = s.Minimum < 0 ? -s.Minimum / (s.Maximum - s.Minimum) : 0, de = Math.Min(q, zero), ate = Math.Max(q, zero);
-        pt.RenderTransform = new RotateTransform(-135 + 270 * q, 1.5, 13.5);
-        if (ate - de < 0.001) { arco.Data = null; return; }
-        var g = new StreamGeometry(); using (var c = g.Open()) { c.BeginFigure(Em(de), false, false); c.ArcTo(Em(ate), new Size(22, 22), 0, (ate - de) * 270 > 180, SweepDirection.Clockwise, true, false); } g.Freeze(); arco.Data = g;
-    }
 }
-
 public class Item : INotifyPropertyChanged
 {
     // Cada MP3 lembra os ajustes com que foi feito; o ultimo da lista e o mais recente
@@ -851,7 +836,7 @@ public class Janela : Window
         var tons = new ContextMenu { Style = (Style)raiz.FindResource("Menu"), MaxHeight = 420 }; Menu(tons, "Automático", delegate { MudarTom(-1); }); Menu(tons, "Todas as notas", delegate { MudarTom(24); }); for (int k = 0; k < 24; k++) { int q = k; Menu(tons, Afinador.NomeTom(k), delegate { MudarTom(q); }); }
         Achar<Button>("tom").Click += delegate { tons.PlacementTarget = Achar<Button>("tom"); tons.Placement = PlacementMode.Top; AbrirMenu(tons); };
         Explicar("iVoz", "Voz", "Volume da sua voz na mistura. Em 100%, o app equilibra a voz com a música sozinho."); Explicar("iMusica", "Música", "Volume da música na mistura.");
-        Explicar("iEco", "Eco", "Põe sua voz numa sala em vez de num quarto abafado. O tamanho dessa sala fica no Avançado."); Explicar("iAtraso", "Atraso da voz", "Sua voz está atrasada em relação à música? Gire para a esquerda. Está adiantada? Gire para a direita.");
+        Explicar("iEco", "Eco", "Põe sua voz numa sala em vez de num quarto abafado. O tamanho dessa sala fica no Avançado."); Explicar("iAtraso", "Atraso da voz", "Sua voz está atrasada em relação à música? Abaixe o botão. Está adiantada? Suba o botão.");
         Achar<Button>("modo").Click += delegate { avancado = !avancado; Modo(); };
         Achar<Button>("sugestao").Click += delegate { Efeitos(Estudio.Sugestao); };
         foreach (var r in new[] { mVoz, mMusica, mEco, mAtraso, volume, palcoVolume }) r.Loaded += PrepararRegua;
@@ -863,7 +848,7 @@ public class Janela : Window
         editor.TextChanged += delegate { if (editor.IsVisible) InfoNormal(); };
         Achar<Button>("recadoBotao").Click += delegate { var a = recadoAcao; FecharRecado(); if (a != null) a(); };
 
-        Giro.Rolagem(Achar<ScrollViewer>("rolagem")); Giro.Ligar(mVoz, 100, false); Giro.Ligar(mMusica, 100, false); Giro.Ligar(mEco, 25, false); Giro.Ligar(mAtraso, 0, true); Giro.Ligar(mAfina, 0, true); for (int k = 0; k < Estudio.QTD; k++) Giro.Ligar(mE[k], Estudio.Padrao[k], true);
+        Mesa.Rolagem(Achar<ScrollViewer>("rolagem")); Mesa.Ligar(mVoz, 100); Mesa.Ligar(mMusica, 100); Mesa.Ligar(mEco, 25); Mesa.Ligar(mAtraso, 0); Mesa.Ligar(mAfina, 0); for (int k = 0; k < Estudio.QTD; k++) Mesa.Ligar(mE[k], Estudio.Padrao[k]);
         PreviewKeyDown += Teclas;
         // Depois de clicar com o mouse, o espaco volta a ser tocar e pausar
         AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(delegate { if (InputManager.Current.MostRecentInputDevice is MouseDevice && !editor.IsVisible) onda.Focus(); }), true);
@@ -1163,13 +1148,14 @@ public class Janela : Window
         var i = Atual; if (i == null || ocupado || EscutarMic.fase != 0) return;
         i.Conferir(); if (i.Mp3 != null && !i.Mp3Velho) { MostrarMp3(); return; }
         var efeitos = (int[])i.Efeitos.Clone(); int afina = i.Afina, tom = i.Tom; string com = i.Ajustes, para = troca && i.Mp3 != null ? i.Mp3 : i.Livre(); int vz = i.Voz, mu = i.Musica, ec = i.Eco, at = i.Atraso; Ver(Achar<Button>("salvarMais"), false);
-        ocupado = true; Achar<TextBlock>("salvarTexto").Text = "Salvando…";
+        ocupado = true; Interlocked.Increment(ref EscutarMic.Salvando); Achar<TextBlock>("salvarTexto").Text = "Salvando…";
         ThreadPool.QueueUserWorkItem(delegate
         {
             string e = null;
             try { Mistura.Fazer(i.Pasta, temporario, vz / 100.0, mu / 100.0, ec / 100.0, at, efeitos, afina, tom); Mistura.ParaMp3(temporario, para); }
             catch (Exception x) { e = x.HResult == unchecked((int)0x80070070) ? "O disco está cheio. Libere espaço e salve de novo." : "Não deu para salvar o MP3. Se ele estiver aberto em outro programa, feche e tente de novo."; }
             try { File.Delete(temporario); } catch (Exception) { }
+            Interlocked.Decrement(ref EscutarMic.Salvando);
             Dispatcher.BeginInvoke((Action)delegate
             {
                 ocupado = false; if (e != null) { EscutarMic.falha = e; Botoes(); return; }

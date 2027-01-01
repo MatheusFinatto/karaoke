@@ -1,0 +1,37 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Instalar Karaokê" Width="460" Height="440" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Background="#202020" Foreground="White" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style x:Key="Foco"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Stroke="White" StrokeThickness="2" RadiusX="7" RadiusY="7" Margin="-3"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#373737"/><Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Grid><Border CornerRadius="6" Background="{TemplateBinding Background}"/><Border x:Name="luz" CornerRadius="6" Background="White" Opacity="0"/><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="luz" Property="Opacity" Value="0.1"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="luz" Property="Opacity" Value="0.04"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="White"/><Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <StackPanel Orientation="Horizontal" Background="Transparent">
+          <Border x:Name="caixa" Width="20" Height="20" CornerRadius="4" BorderThickness="1" BorderBrush="#9A9A9A" Background="#2A2A2A"><Path x:Name="marca" Data="M4,9 L8,13 L15,5" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Hidden"/></Border>
+          <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="caixa" Property="Background" Value="#D13650"/><Setter TargetName="caixa" Property="BorderBrush" Value="#D13650"/><Setter TargetName="marca" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+  <Grid x:Name="raiz" Background="#202020">
+    <Grid Margin="40,32,40,32">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Image x:Name="icone" Width="72" Height="72" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <TextBlock x:Name="titulo" Grid.Row="1" FontSize="26" FontWeight="SemiBold" Margin="0,18,0,0" TextWrapping="Wrap"/>
+      <TextBlock x:Name="texto" Grid.Row="2" Foreground="#C4C4C4" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="21" AutomationProperties.LiveSetting="Polite"/>
+      <CheckBox x:Name="mesa" Grid.Row="3" IsChecked="True" VerticalAlignment="Bottom" Margin="0,0,0,20" Content="Criar atalho na área de trabalho"/>
+      <Grid Grid.Row="4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Button x:Name="agir" Height="44" Background="#D13650" FontSize="15" FontWeight="SemiBold" IsDefault="True"/>
+        <Button x:Name="sair" Grid.Column="1" Height="44" Width="110" Margin="10,0,0,0" Content="Cancelar" IsCancel="True"/>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

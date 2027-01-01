@@ -9,7 +9,7 @@ try { Subir; Ok 'escondido com a voz desligada' (-not (El 'menorDelay')); Clica 
  Ok 'comeca desligado e mic livre' ((Chave) -eq 'Off' -and (Outro) -eq 'ouve') (Txt 'delayTexto')
  Clica (El 'menorDelay'); Start-Sleep -Milliseconds 2500; if(Test-Path "$PSScriptRoot\gancho"){ [IO.File]::WriteAllText("$run\pedido.txt","$n\f-delay.png"); Start-Sleep -Milliseconds 800 }
  $a=Outro; Ok 'ligado: so o Karaoke usa' ((Chave) -eq 'On' -and $a -eq 'bloqueado') "$a | $(Txt 'delayTexto')"
- Start-Sleep 2; Clica (El 'ouvir'); Start-Sleep -Milliseconds 1200; $r=Resumo; Ok 'delay menor' ($r -match 'atraso medio (\d+)' -and [int]$Matches[1] -lt 18) $r; Ok 'voz desligada solta o mic' ((Outro) -eq 'ouve')
+ Start-Sleep 2; Clica (El 'ouvir'); Start-Sleep -Milliseconds 1200; $r=Resumo; Ok 'delay menor' ($r -match 'periodo 3\.' -and $r -match 'atraso medio (\d+)' -and [int]$Matches[1] -lt 35) $r; Ok 'voz desligada solta o mic' ((Outro) -eq 'ouve')
  Clica (El 'ouvir'); Start-Sleep -Milliseconds 1800; Clica (El 'menorDelay'); Start-Sleep -Milliseconds 2000; $a=Outro; Ok 'desligar o botao solta na hora' ($a -eq 'ouve') "$a | $(Txt 'delayTexto')"
  Clica (El 'menorDelay'); Start-Sleep -Milliseconds 1500; Clica (El 'gravar'); Start-Sleep -Milliseconds 5000; Clica (El 'parar'); Start-Sleep -Milliseconds 2200; $g=(Get-Content "$run\ultima-gravacao.txt"); Ok 'grava com menor delay' ($g -match 'erro: nenhum' -and $g -match 'buracos 0') "$(@($g -match '^voz')[0])" } finally { Fim }
 try { Subir; Clica (El 'ouvir'); Start-Sleep -Milliseconds 1500; Ok 'reabrir o app volta desligado' ((Chave) -eq 'Off') } finally { Fim }

@@ -14,26 +14,14 @@ App de Windows para gravar a própria voz cantando por cima de qualquer música 
 
 ## Instalar
 
-1. Baixe o `Karaoke-v1.zip` na página de Releases e extraia numa pasta que você não vá apagar.
-2. Abra o PowerShell nessa pasta e rode:
+1. Baixe o **Instalar-Karaoke.exe** na página de Releases.
+2. Abra e clique em **Instalar**.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\instalar.ps1
-```
+Não precisa ser administrador. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**: o aviso aparece porque o programa não tem assinatura digital.
 
-Isso cria o atalho **Gravar Karaoke** na área de trabalho. O programa não é assinado, então o Windows pode mostrar um aviso na primeira vez.
+Para remover, vá em Configurações, Aplicativos. Suas gravações não são apagadas.
 
 Feito e testado no Windows 11 de 64 bits.
-
-## Delay no fone
-
-Medido num PC só; no seu pode ser diferente.
-
-| Menor delay | Delay | Outros programas usam o mic? |
-|---|---|---|
-| Desligado (padrão) | uns 32 ms | Sim |
-| Ligado | uns 11 ms | Não |
-
 ## Onde ficam as gravações
 
 Em `Músicas\Karaoke`, uma pasta para cada gravação. Excluir pelo app manda a pasta para a Lixeira.
@@ -46,7 +34,7 @@ Usa o compilador que já vem no Windows, sem instalar nada:
 powershell -ExecutionPolicy Bypass -File .\compilar.ps1
 ```
 
-O resultado sai em `pacote\`. Para testar, depois de compilar:
+O programa e o instalador saem em `pacote\`. Para testar, depois de compilar:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-tela,t-av,t-mp3,t-gravar,t-janela,t-delay'
@@ -59,3 +47,4 @@ Os testes usam gravações falsas e uma área de trabalho separada. `t-gravar` e
 - `src/EscutarMic.cs`: microfone e gravação
 - `src/Janela.cs`: tela, tocador, efeitos, autotune e MP3
 - `src/tela.xaml`: desenho da tela
+- `instalador/`: instalador e desinstalador

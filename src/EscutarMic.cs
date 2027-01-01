@@ -540,6 +540,14 @@ public static partial class EscutarMic
     [DllImport("user32.dll")]
     static extern bool AllowSetForegroundWindow(int processo);
 
+    static bool residente = Teste && Environment.GetEnvironmentVariable("KARAOKE_SAIR") == null; public static int Salvando;
+    static void Encerrar()
+    {
+        Thread.Sleep(300); // deixa os pedidos da janela (parar de gravar, soltar o microfone) chegarem
+        while (fase != 0 || Thread.VolatileRead(ref Salvando) > 0) Thread.Sleep(100);
+        if (janela == null) PostThreadMessage(fioPrincipal, 0x0012, IntPtr.Zero, IntPtr.Zero); // WM_QUIT
+    }
+
     static void AbrirJanela()
     {
         var j = janela;
@@ -550,7 +558,7 @@ public static partial class EscutarMic
             {
                 var nova = new Janela();
                 janela = nova;
-                nova.Closed += delegate { janela = null; nova.Dispatcher.InvokeShutdown(); };
+                nova.Closed += delegate { janela = null; nova.Dispatcher.InvokeShutdown(); if (!residente) new Thread(Encerrar).Start(); };
                 nova.Show();
                 System.Windows.Threading.Dispatcher.Run();
             }
