@@ -3,8 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-// Ctrl+Shift+Alt+Y: liga/desliga ouvir o proprio microfone com pouco atraso (para cantar)
-// Ctrl+Shift+Alt+R: comeca/para de gravar voz.wav e musica.wav em Musicas\Karaoke
+// Toca o proprio microfone com pouco atraso (para cantar) e grava voz.wav e musica.wav em Musicas\Karaoke
 // Le o microfone padrao e manda direto para a saida padrao, no menor periodo que o Windows permitir.
 // O microfone e compartilhado: ligacoes, Discord e jogos continuam ouvindo. So o "Menor delay", que comeca sempre desligado, tranca o microfone.
 
@@ -485,7 +484,7 @@ class Gravador
     }
 }
 
-public static class EscutarMic
+public static partial class EscutarMic
 {
     // Estado que a janela mostra
     public static volatile int nivelVoz, nivelMusica; // picos desde a ultima leitura, 0 a 32768
@@ -571,8 +570,6 @@ public static class EscutarMic
     [StructLayout(LayoutKind.Sequential)]
     struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam; public IntPtr lParam; public uint time; public int x; public int y; }
 
-    [DllImport("user32.dll", SetLastError = true)]
-    static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modificadores, uint tecla);
     [DllImport("user32.dll")]
     static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
     [DllImport("user32.dll")]
@@ -786,7 +783,7 @@ public static class EscutarMic
         try { File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ultimo.txt"), DateTime.Now.ToString("dd/MM HH:mm:ss ") + s + "\r\n"); } catch (Exception) { }
     }
 
-    // Fica tocando ate desligarem; se a saida padrao mudar (Ctrl+Shift+Alt+T), reabre na nova.
+    // Fica tocando ate desligarem; se a saida padrao mudar, reabre na nova.
     static void Tocar()
     {
         int erros = 0;
@@ -834,16 +831,7 @@ public static class EscutarMic
     static Thread som;
     static bool ligouParaGravar;
 
-    static bool Registrar(int id, uint tecla)
-    {
-        // 0x4000 = nao repetir com a tecla segurada; 7 = Alt+Ctrl+Shift
-        for (int i = 0; i < 60; i++)
-        {
-            if (Teste || RegisterHotKey(IntPtr.Zero, id, 0x4000 | 7, tecla)) return true;
-            Thread.Sleep(500);
-        }
-        return false;
-    }
+    public static string DicaParar; static partial void Extras(ref bool ok); // ganchos para um arquivo extra, se houver
 
     static void Ligar()
     {
@@ -892,7 +880,7 @@ public static class EscutarMic
         fase = 0;
     }
 
-    // --fundo: escuta Ctrl+Shift+Alt+Y e R. --gravar: comeca/para a gravacao. --janela: abre a janela. --estado: escuta do Windows. --medir [s] [ganho] [filas] [exclusivo]: testa e mostra o atraso.
+    // --fundo: fica em segundo plano. --gravar: comeca/para a gravacao. --janela: abre a janela. --estado: escuta do Windows. --medir [s] [ganho] [filas] [exclusivo]: testa e mostra o atraso.
     [MTAThread]
     public static int Main(string[] args)
     {
@@ -919,8 +907,7 @@ public static class EscutarMic
         {
             if (!primeiro) return 0;
 
-            if (!Registrar(1, 0x59)) return 3; // Y
-            Registrar(2, 0x52); // R
+            bool ok = true; Extras(ref ok); if (!ok) return 3;
 
             SetProcessDPIAware();
             uint fio = fioPrincipal = GetCurrentThreadId();
@@ -953,7 +940,7 @@ public static class EscutarMic
                     else if (ligado) Desligar();
                     else Ligar();
                 }
-                catch (Exception) { MessageBeep(0x10); } // uma falha nao derruba o atalho
+                catch (Exception) { MessageBeep(0x10); } // uma falha nao derruba o programa
             }
             GC.KeepAlive(unico);
         }

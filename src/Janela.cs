@@ -855,6 +855,7 @@ public class Janela : Window
         Achar<Button>("modo").Click += delegate { avancado = !avancado; Modo(); };
         Achar<Button>("sugestao").Click += delegate { Efeitos(Estudio.Sugestao); };
         foreach (var r in new[] { mVoz, mMusica, mEco, mAtraso, volume, palcoVolume }) r.Loaded += PrepararRegua;
+        Achar<Button>("parar").ToolTip = EscutarMic.DicaParar;
         Achar<Button>("restaurar").Click += delegate { Restaurar(); };
         salvar.Click += delegate { Salvar(); };
         Achar<Button>("renomear").Click += delegate { if (editor.IsVisible) Nomear(); else Renomear(); };

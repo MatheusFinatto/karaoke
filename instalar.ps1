@@ -1,10 +1,7 @@
-﻿# Cria os atalhos do Karaoke: iniciar com o Windows e area de trabalho. Rode na pasta onde o EscutarMic.exe vai ficar.
-param([string]$Inicio=[Environment]::GetFolderPath('Startup'),[string]$Mesa=[Environment]::GetFolderPath('Desktop'),[switch]$NaoAbrir)
+﻿# Cria o atalho do Karaoke na area de trabalho. Rode na pasta onde o EscutarMic.exe vai ficar.
+param([string]$Mesa=[Environment]::GetFolderPath('Desktop'))
 $exe=Join-Path $PSScriptRoot 'EscutarMic.exe'
 if(-not (Test-Path $exe)){ 'Nao achei o EscutarMic.exe nesta pasta.'; exit 1 }
-$shell=New-Object -ComObject WScript.Shell
-foreach($a in @(@((Join-Path $Inicio 'Escutar Mic.lnk'),'--fundo'),@((Join-Path $Mesa 'Gravar Karaoke.lnk'),'--janela'))){
-  $s=$shell.CreateShortcut($a[0]); $s.TargetPath=$exe; $s.Arguments=$a[1]; $s.WorkingDirectory=$PSScriptRoot; $s.Save()
-}
-if(-not $NaoAbrir){ explorer.exe (Join-Path $Inicio 'Escutar Mic.lnk'); Start-Sleep 2; explorer.exe (Join-Path $Mesa 'Gravar Karaoke.lnk') }
-'Atalhos criados.'
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $Mesa 'Gravar Karaoke.lnk'))
+$s.TargetPath=$exe; $s.Arguments='--janela'; $s.WorkingDirectory=$PSScriptRoot; $s.Save()
+'Atalho criado na area de trabalho.'

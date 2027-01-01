@@ -21,16 +21,9 @@ App de Windows para gravar a própria voz cantando por cima de qualquer música 
 powershell -ExecutionPolicy Bypass -File .\instalar.ps1
 ```
 
-Isso cria o atalho **Gravar Karaoke** na área de trabalho e faz o app iniciar com o Windows, para os atalhos de teclado funcionarem. O programa não é assinado, então o Windows pode mostrar um aviso na primeira vez.
+Isso cria o atalho **Gravar Karaoke** na área de trabalho. O programa não é assinado, então o Windows pode mostrar um aviso na primeira vez.
 
 Feito e testado no Windows 11 de 64 bits.
-
-## Atalhos
-
-| Teclas | O que faz |
-|---|---|
-| Ctrl + Shift + Alt + Y | Liga e desliga ouvir a sua voz |
-| Ctrl + Shift + Alt + R | Começa e para de gravar |
 
 ## Delay no fone
 
@@ -63,6 +56,6 @@ Os testes usam gravações falsas e uma área de trabalho separada. `t-gravar` e
 
 ## Código
 
-- `src/EscutarMic.cs`: microfone, gravação e atalhos de teclado
+- `src/EscutarMic.cs`: microfone e gravação
 - `src/Janela.cs`: tela, tocador, efeitos, autotune e MP3
 - `src/tela.xaml`: desenho da tela
