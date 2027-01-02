@@ -206,7 +206,7 @@ public class Estudio
         // Compressor: ate 4 para 1, devolvendo o volume perdido
         bool forte = v[COMP] > 1; q = s * s; envC += (q - envC) * (forte && q > envC ? A1 : A8); // forte, precisa reagir antes de o volume devolvido estalar
         double limiar = -18 - 10 * v[COMP], razao = 1 + 3 * v[COMP], alvoC = v[COMP] > 0 ? Reducao(10 * Math.Log10(Math.Max(1e-14, envC)), limiar, razao) : 0;
-        redC += (alvoC - redC) * (alvoC > redC ? forte ? A1 : A8 : R120);
+        redC += (alvoC - redC) * (alvoC > redC ? forte ? 1 : A8 : R120);
         if (v[COMP] > 0) s *= Lin(Reducao(-17, limiar, razao) * 0.85 - redC);
 
         // Calor: saturacao leve, sem mudar o volume medio
