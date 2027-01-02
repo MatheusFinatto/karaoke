@@ -11,12 +11,12 @@ try {
  $o=ElN 'Posição na gravação, em segundos'; $o.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(8); Start-Sleep -Milliseconds 700; Ok 'pula tocando' ((Txt 'agora') -match '0:(0[89]|1\d)') (Txt 'agora')
  Clica (El 'tocar'); Start-Sleep -Milliseconds 300; $x=Txt 'agora'; Start-Sleep -Milliseconds 500; Ok 'pausa e fica' ((Txt 'agora') -eq $x -and (El 'tocar').Current.Name -eq 'Tocar') $x
  Escolhe 'Beta'; Start-Sleep -Milliseconds 500; $e1=Txt 'nEco'; Escolhe 'Alfa'; Start-Sleep -Milliseconds 500; Ok 'ajustes por gravacao' ($e1 -eq '25%' -and (Txt 'nEco') -eq '60%' -and (Txt 'nAtraso') -match '120') "Beta $e1, Alfa $(Txt 'nEco') $(Txt 'nAtraso')"
- Clica (El 'salvar'); for($k=0;$k -lt 30 -and (Txt 'salvarTexto') -ne 'Mostrar MP3';$k++){Start-Sleep -Milliseconds 200}; Ok 'salva mp3' (Test-Path "$kar\Alfa\Alfa.mp3") "$(Txt 'salvarTexto') | $(Txt 'recadoTexto')"; Foto 't-mp3'
- Valor 'mVoz' 140; Start-Sleep -Milliseconds 300; Ok 'avisa mp3 velho' ((Txt 'salvarTexto') -eq 'Salvar outro MP3')
+ Clica (El 'salvar'); for($k=0;$k -lt 30 -and (EstadoMp3) -ne 'MP3 salvo';$k++){Start-Sleep -Milliseconds 200}; Ok 'salva mp3' (Test-Path "$kar\Alfa\Alfa.mp3") "$(EstadoMp3) | $(Txt 'recadoTexto')"; Foto 't-mp3'
+ Valor 'mVoz' 140; Start-Sleep -Milliseconds 300; Ok 'avisa mp3 velho' ((EstadoMp3) -eq 'MP3 antigo')
  Clica (El 'renomear'); Start-Sleep -Milliseconds 300; $ed=(El 'editor').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern); $ed.SetValue('Beta'); Clica (El 'renomear'); Start-Sleep -Milliseconds 300; Ok 'nome repetido avisa e mantem' ((El 'editor') -and (Txt 'info') -match 'Já existe') (Txt 'info'); Foto 't-nome'
  $ed.SetValue('ALFA'); Clica (El 'renomear'); Start-Sleep -Milliseconds 400; Ok 'troca so maiusculas' ((Itens) -ccontains 'ALFA' -and (Get-ChildItem $kar).Name -ccontains 'ALFA') "mp3: $((Get-ChildItem "$kar\ALFA" -Filter *.mp3).Name)"
  Clica (ElN 'Excluir Beta'); Start-Sleep -Milliseconds 400; $some=-not ((Itens) -contains 'Beta'); $txt=Txt 'recadoTexto'; Foto 't-desfazer'; Clica (El 'recadoBotao'); Start-Sleep -Milliseconds 400; Ok 'excluir e desfazer' ($some -and (Itens) -contains 'Beta' -and (Test-Path "$kar\Beta")) $txt
  Clica (ElN 'Excluir Beta'); Start-Sleep -Milliseconds 9300; Ok 'exclusao vale depois do prazo' (-not (Test-Path "$kar\Beta") -and -not (El 'recadoTexto')); Ok 'outras intactas' ((Get-ChildItem $kar).Count -eq 4) ((Get-ChildItem $kar).Name -join ', ')
 } finally { Fim }
-try { Subir; Escolhe 'ALFA'; Start-Sleep -Milliseconds 500; Clica (El 'ajustar'); Start-Sleep -Milliseconds 300; Ok 'lembra ajustes ao reabrir' ((Txt 'nVoz') -eq '140%' -and (Txt 'nEco') -eq '60%' -and (Txt 'salvarTexto') -eq 'Salvar outro MP3') } finally { Fim }
+try { Subir; Escolhe 'ALFA'; Start-Sleep -Milliseconds 500; Clica (El 'ajustar'); Start-Sleep -Milliseconds 300; Ok 'lembra ajustes ao reabrir' ((Txt 'nVoz') -eq '140%' -and (Txt 'nEco') -eq '60%' -and (EstadoMp3) -eq 'MP3 antigo') } finally { Fim }
 if(Test-Path "$run\erro-janela.txt"){ Get-Content "$run\erro-janela.txt" }

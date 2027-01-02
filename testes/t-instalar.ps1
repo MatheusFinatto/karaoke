@@ -8,7 +8,7 @@ $env:KARAOKE_TESTE=$t
 try {
  Janela $ex; Ok 'abre' ($null -ne $w) (Txt 'titulo'); Clica (El 'agir'); $f=Espera { (Txt 'titulo') -eq 'Tudo pronto' }; Ok 'instala pela janela' $f "$(Txt 'titulo') / $(Txt 'texto')"
  $sh=New-Object -ComObject WScript.Shell; $la=@(Get-ChildItem "$t\mesa","$t\menu" -Filter *.lnk); $c0=Join-Path $t 'x.lnk'; if($la){ Copy-Item -LiteralPath $la[0].FullName $c0 }; Ok 'dois atalhos certos' ($la.Count -eq 2 -and $sh.CreateShortcut($c0).TargetPath -like '*\Programs\Karaoke\Karaoke.exe') ($la.Name -join ', ')
- $k=Get-ItemProperty $ch -ErrorAction SilentlyContinue; Ok 'aparece nos aplicativos' ($k.DisplayVersion -eq '1.0.0' -and (Test-Path "$pasta\Desinstalar.exe")) "$($k.DisplayName) $($k.EstimatedSize) KB"
+ $k=Get-ItemProperty $ch -ErrorAction SilentlyContinue; Ok 'aparece nos aplicativos' ($k.DisplayVersion -eq '2.0.0' -and (Test-Path "$pasta\Desinstalar.exe")) "$($k.DisplayName) $($k.EstimatedSize) KB"
  Ok 'programa igual ao do pacote' ((Get-FileHash "$pasta\Karaoke.exe").Hash -eq (Get-FileHash "$n\..\pacote\EscutarMic.exe").Hash); Clica (El 'sair'); Start-Sleep 1
  # app aberto durante a atualizacao: fecha sozinho e atualiza
  Nova 'Uma' 0.3 5; $env:KARAOKE_PASTA=$kar; $env:KARAOKE_SAIR='1'; $app=Start-Process "$pasta\Karaoke.exe" '--fundo' -PassThru; Start-Sleep -Milliseconds 700; & "$pasta\Karaoke.exe" | Out-Null; Start-Sleep 3; $env:KARAOKE_PASTA=$null; $env:KARAOKE_SAIR=$null

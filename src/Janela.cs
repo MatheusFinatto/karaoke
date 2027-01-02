@@ -21,8 +21,8 @@ using System.Windows.Threading;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyTitle("Karaokê")]
 [assembly: System.Reflection.AssemblyProduct("Karaokê")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.0.0.0")]
 // Autotune: descobre a nota cantada a cada 10 ms e puxa so a voz para a nota certa do tom, mantendo o timbre (PSOLA)
 public class Afinador
 {
@@ -149,7 +149,7 @@ public class Estudio
     public static readonly int[] Padrao = { 0, 0, 0, 0, 0, 0, 50, 0 }, Sugestao = { 45, 30, 35, 30, 15, 10, 45, 25 };
     public static readonly string[] Explica = {
         "Aproxima os trechos baixos dos altos, e a voz fica firme do começo ao fim. É o efeito mais usado em estúdio. Exagerado, deixa a voz sem emoção.",
-        "Abaixa o chiado e o som do quarto quando você para de cantar. Se cortar o fim das palavras, diminua.",
+        "Descobre o chiado desta gravação e tira só ele, até por baixo da voz. Nas pausas, fica quase em silêncio. Se a voz ficar abafada, diminua.",
         "Segura o chiado forte do S, do X e do CH, que incomoda no fone.",
         "Realça os agudos. A voz fica mais clara e parece mais perto. Se o S começar a incomodar, aumente Suavizar o S.",
         "Engrossa um pouco a voz, como os equipamentos antigos de estúdio. No máximo, ela fica levemente rasgada.",
@@ -157,21 +157,31 @@ public class Estudio
         "De um quarto pequeno a uma igreja. Só faz diferença se o Eco, nos ajustes básicos, estiver acima de zero.",
         "Abaixa a música um pouco enquanto você canta e devolve quando você para, para a voz não brigar com ela." };
 
+    // De 0 a 50% e um ajuste comum; dali em diante cresce rapido, e 100% e exagerado de proposito: quem limita e a pessoa. 1,0 = o maximo da primeira versao
+    static readonly double[] Folga = { 1.5, 0, 1, 2, 3, 1.5, 0, 2 };
+    public static double Forca(int qual, double a) { return a + Folga[qual] * a * a * a; }
+    public static double Molhado(double a) { return 0.9 * (a + a * a * a); } // volume do eco
+    static double Sala(double a) { double d = a - 0.5; return 0.82 + (d > 0 ? 0.2 * d + 0.44 * d * d * d : 0.3 * d + 2 * d * d * d); } // quanto o eco se repete
+    // Ajuste guardado na escala antiga -> o valor novo que da o mesmo som
+    static int Achar(double alvo, Func<double, double> f, int antigo) { double a = 0, b = 1; for (int k = 0; k < 30; k++) { double m = (a + b) / 2; if (f(m) < alvo) a = m; else b = m; } int n = (int)Math.Round(a * 100); return Math.Abs(n - antigo) <= 2 ? antigo : n; }
+    public static int Converter(int qual, int antigo) { double a = antigo / 100.0; return qual == ECO ? Achar(0.82 + (a - 0.5) * (a > 0.5 ? 0.2 : 0.3), Sala, antigo) : Achar(a, delegate(double x) { return Forca(qual, x); }, antigo); }
+    public static int ConverterEco(int antigo) { return Achar(0.9 * antigo / 100.0, Molhado, antigo); }
+
     const double T = 48000;
-    readonly double[] v = new double[QTD]; bool pronto; // valores suavizados, de 0 a 1
-    double envRuido, ganhoRuido = 1, passaS, envS, ganhoS = 1, baixoS, envC, redC, baixoB, envE, ganhoE = 1;
+    readonly double[] v = new double[QTD], alvos = new double[QTD]; int[] lido; bool pronto, parados; // valores suavizados, de 0 a 1
+    double passaS, envS, ganhoS = 1, baixoS, envC, redC, baixoB, envE, ganhoE = 1;
     readonly float[] anel = new float[4096];
     public float Esq, Dir; public double Musica, Eco; // resultado de cada amostra
 
     static double Coef(double ms) { return 1 - Math.Exp(-1000.0 / (ms * T)); }
-    static readonly double S20 = Coef(20), A1 = Coef(1), A3 = Coef(3), A8 = Coef(8), A40 = Coef(40), R60 = Coef(60), R120 = Coef(120), R180 = Coef(180), R400 = Coef(400);
+    static readonly double S20 = Coef(20), A1 = Coef(1), A3 = Coef(3), A8 = Coef(8), A40 = Coef(40), R60 = Coef(60), R120 = Coef(120), R400 = Coef(400);
     static readonly double F3 = 1 - Math.Exp(-2 * Math.PI * 2800 / T), F5 = 1 - Math.Exp(-2 * Math.PI * 5000 / T), F4 = 1 - Math.Exp(-2 * Math.PI * 4000 / T);
     static double Db(double x) { return 20 * Math.Log10(Math.Max(1e-7, x)); }
     static double Lin(double db) { return Math.Pow(10, db / 20); }
 
     public void Limpar()
     {
-        envRuido = passaS = envS = baixoS = envC = redC = baixoB = envE = 0; ganhoRuido = ganhoS = ganhoE = 1; Array.Clear(anel, 0, anel.Length);
+        passaS = envS = baixoS = envC = redC = baixoB = envE = 0; ganhoS = ganhoE = 1; Array.Clear(anel, 0, anel.Length);
     }
 
     static double Reducao(double db, double limiar, double razao) // joelho suave de 8 dB
@@ -182,14 +192,10 @@ public class Estudio
     // s: voz ja no volume normal (media perto de -17 dB)
     public float Passar(float entrada, int i, int[] alvo)
     {
-        for (int k = 0; k < QTD; k++) { double a = alvo[k] / 100.0; if (!pronto) v[k] = a; else { v[k] += (a - v[k]) * S20 * 0.3; if (Math.Abs(a - v[k]) < 1e-4) v[k] = a; } }
-        pronto = true; double s = entrada, q = Math.Abs(s);
-
-        // Limpar ruido: abaixa o que fica bem menor que a voz
-        envRuido += (q - envRuido) * (q > envRuido ? A1 : R120);
-        double alvoG = 1;
-        if (v[RUIDO] > 0) { double falta = (-52 + 20 * v[RUIDO]) - Db(envRuido); if (falta > 0) alvoG = Lin(-Math.Min(falta * 2, 30 * v[RUIDO])); }
-        ganhoRuido += (alvoG - ganhoRuido) * (alvoG > ganhoRuido ? A3 : R180); s *= ganhoRuido;
+        if (alvo != lido) { lido = alvo; parados = false; for (int k = 0; k < QTD; k++) alvos[k] = k == ECO ? alvo[k] / 100.0 : Forca(k, alvo[k] / 100.0); } // quem muda os ajustes troca a lista inteira
+        if (!parados) parados = true; else goto som;
+        for (int k = 0; k < QTD; k++) { double a = alvos[k]; if (!pronto) v[k] = a; else { v[k] += (a - v[k]) * S20 * 0.3; if (Math.Abs(a - v[k]) < 1e-4) v[k] = a; else parados = false; } }
+        som: pronto = true; double s = entrada, q;
 
         // Suavizar o S: so os agudos, so quando passam do ponto
         baixoS += (s - baixoS) * F3 + 1e-20; double alto = s - baixoS; passaS += (alto - passaS) * F5; double agudo = alto - passaS;
@@ -198,13 +204,13 @@ public class Estudio
         ganhoS += (alvoS - ganhoS) * (alvoS < ganhoS ? A1 : R60); s = baixoS + alto * ganhoS;
 
         // Compressor: ate 4 para 1, devolvendo o volume perdido
-        q = s * s; envC += (q - envC) * A8;
-        double limiar = -18 - 10 * v[COMP], razao = 1 + 3 * v[COMP], alvoC = Reducao(10 * Math.Log10(Math.Max(1e-14, envC)), limiar, razao);
-        redC += (alvoC - redC) * (alvoC > redC ? A8 : R120);
+        bool forte = v[COMP] > 1; q = s * s; envC += (q - envC) * (forte && q > envC ? A1 : A8); // forte, precisa reagir antes de o volume devolvido estalar
+        double limiar = -18 - 10 * v[COMP], razao = 1 + 3 * v[COMP], alvoC = v[COMP] > 0 ? Reducao(10 * Math.Log10(Math.Max(1e-14, envC)), limiar, razao) : 0;
+        redC += (alvoC - redC) * (alvoC > redC ? forte ? 1 : A8 : R120);
         if (v[COMP] > 0) s *= Lin(Reducao(-17, limiar, razao) * 0.85 - redC);
 
         // Calor: saturacao leve, sem mudar o volume medio
-        if (v[CALOR] > 0) { double f = 1 + 4 * v[CALOR], n = 0.2 * f / Math.Tanh(0.2 * f); s += v[CALOR] * 0.8 * (Math.Tanh(f * s) / f * n - s); }
+        if (v[CALOR] > 0) { double f = 1 + 4 * v[CALOR], n = 0.2 * f / Math.Tanh(0.2 * f); s += Math.Min(1, v[CALOR] * 0.8) * (Math.Tanh(f * s) / f * n - s); }
 
         // Brilho: agudos ate 8 dB acima
         baixoB += (s - baixoB) * F4 + 1e-20; if (v[BRILHO] > 0) s += (s - baixoB) * (Lin(8 * v[BRILHO]) - 1);
@@ -221,7 +227,7 @@ public class Estudio
         q = Math.Abs(s); envE += (q - envE) * (q > envE ? A3 : R120);
         double alvoE = v[ESPACO] > 0 ? Lin(-7 * v[ESPACO] * Math.Max(0, Math.Min(1, (Db(envE) + 38) / 14))) : 1;
         ganhoE += (alvoE - ganhoE) * (alvoE < ganhoE ? A40 : R400); Musica = ganhoE;
-        Eco = v[ECO] == 0.5 ? 0.82 : 0.82 + (v[ECO] - 0.5) * (v[ECO] > 0.5 ? 0.2 : 0.3);
+        Eco = Sala(v[ECO]);
         return (float)s;
     }
     double Ler(double p) { int a = (int)Math.Floor(p); double f = p - a; return anel[a & 4095] * (1 - f) + anel[(a + 1) & 4095] * f; }
@@ -232,9 +238,12 @@ public class Mistura
 {
     // Podem mudar enquanto toca. Voz e Musica: 1 = equilibrio automatico. Eco: 0 a 1. Atraso: ms, positivo = voz mais tarde
     public volatile float Voz = 1, Musica = 1, Eco; public volatile int Atraso; public volatile int[] Efeitos = Estudio.Padrao; readonly Estudio estudio = new Estudio();
-    public int Total { get { return m.Length == 0 ? 0 : m.Length / 2 + CAUDA; } } const int CAUDA = 57600; // 1,2 s para o eco terminar
+    public int Total { get { return m.Length == 0 ? 0 : cortes.Dur + CAUDA; } } public const int CAUDA = 57600; // 1,2 s para o eco terminar
     public volatile int Posicao;
-    public readonly float[] PicosVoz, PicosMusica; public const int BLOCO = 2400; // um pico a cada 50 ms, para desenhar a onda
+    // Pedacos tirados: so troque com o som parado
+    volatile Cortes cortes; public Cortes Cortes { get { return cortes; } set { cortes = value; } }
+    readonly float[] finosV, finosM; const int FINO = 240; public float[] PicosVoz { get { return cortes.Barras(finosV, FINO); } } public float[] PicosMusica { get { return cortes.Barras(finosM, FINO); } }
+    public const int BLOCO = 2400; // um pico a cada 50 ms, para desenhar a onda
     volatile int pulo = -1; bool entrando;
 
     // Muda o ponto da musica. Tocando, abaixa e sobe o som num instante para nao estalar
@@ -258,8 +267,8 @@ public class Mistura
 
     static float[] Picos(short[] x, int canais, double g)
     {
-        var r = new float[(x.Length / canais + BLOCO - 1) / BLOCO];
-        for (int i = 0; i < x.Length; i++) { float a = Math.Abs((int)x[i]) / 32768f; int k = i / canais / BLOCO; if (k < r.Length && a > r[k]) r[k] = a; }
+        var r = new float[(x.Length / canais + FINO - 1) / FINO];
+        for (int i = 0; i < x.Length; i++) { float a = Math.Abs((int)x[i]) / 32768f; int k = i / canais / FINO; if (k < r.Length && a > r[k]) r[k] = a; }
         for (int i = 0; i < r.Length; i++) r[i] = (float)Math.Min(1.5, r[i] * g);
         return r;
     }
@@ -270,11 +279,14 @@ public class Mistura
     static readonly int[][] TAM = { new[] { 1687, 1601, 2053, 2251 }, new[] { 1712, 1626, 2078, 2276 } }, PASSA = { new[] { 241, 605 }, new[] { 266, 630 } };
     readonly float[][][] pentes = new float[2][][], passa = new float[2][][]; readonly float[][] filtro = { new float[4], new float[4] };
 
-    public Mistura(string pasta)
+    public Mistura(string pasta, Cortes c = null)
     {
         v = Ler(Path.Combine(pasta, "voz.wav")); m = Ler(Path.Combine(pasta, "musica.wav"));
         gv = Ganho(Media(v, 0.004), 0.14, 20); gm = Ganho(Media(m, 0.002), 0.09, 4);
-        PicosVoz = Picos(v, 1, gv); PicosMusica = Picos(m, 2, gm);
+        finosV = Picos(v, 1, gv); finosM = Picos(m, 2, gm); cortes = c ?? new Cortes(m.Length / 2); CriarEco();
+    }
+    void CriarEco()
+    {
         for (int c = 0; c < 2; c++)
         {
             pentes[c] = new float[4][]; for (int p = 0; p < 4; p++) pentes[c][p] = new float[TAM[c][p]];
@@ -285,7 +297,19 @@ public class Mistura
     // Autotune: calculado de uma vez, fora do som, e trocado com uma passagem suave de 20 ms
     volatile short[] afinada; short[] atual; int passagem; Afinador afinador; readonly object travaAfinar = new object(); public volatile int Tom = -1;
     public int DescobrirTom() { lock (travaAfinar) { if (Tom < 0) { if (afinador == null) afinador = new Afinador(v); Tom = Afinador.DescobrirTom(m, afinador.Nota); } return Tom; } }
-    public void Afinar(int forca, int tom) { if (forca <= 0) { afinada = v; return; } if (tom < 0) tom = DescobrirTom(); lock (travaAfinar) { if (afinador == null) afinador = new Afinador(v); afinada = afinador.Afinar(forca / 100.0, tom); } }
+    // Autotune e limpeza, nesta ordem: o chiado e aprendido na voz original. Guarda a voz afinada para mexer so na limpeza sem refazer tudo
+    Limpador limpador; short[] soAfinada; int forcaFeita = -1, tomFeito = -2;
+    public void Preparar(int forca, int tom, int ruido)
+    {
+        if (forca > 0 && tom < 0) tom = DescobrirTom();
+        lock (travaAfinar)
+        {
+            if (forca <= 0) { soAfinada = v; forcaFeita = 0; }
+            else if (forca != forcaFeita || tom != tomFeito) { if (afinador == null) afinador = new Afinador(v); soAfinada = afinador.Afinar(forca / 100.0, tom); forcaFeita = forca; tomFeito = tom; }
+            if (ruido > 0 && limpador == null) limpador = new Limpador(v);
+            afinada = ruido > 0 ? limpador.Limpar(soAfinada, ruido / 100.0) : soAfinada;
+        }
+    }
 
     float Amostra(int j)
     {
@@ -294,12 +318,38 @@ public class Mistura
     }
     short[] proxima;
 
+    // Na emenda, 10 ms de passagem suave: o pedaco anterior continua um instante enquanto o novo entra
+    const int EMENDA = 480, NADA = -1000000; int peca;
+    float Amostra(int j, int antes, float f, int d) { return f >= 1 ? Amostra(j - d) : Amostra(j - d) * f + Amostra(antes - d) * (1 - f); }
+    double Fundo(int j, int c) { return j >= 0 && j * 2 < m.Length ? m[j * 2 + c] / 32768.0 : 0; }
+    static void Onde(Cortes x, int i, ref int k, out int j, out int antes, out float f)
+    {
+        if (k >= x.De.Length || i < x.Ini[k]) k = 0; while (k + 1 < x.De.Length && i >= x.Ini[k + 1]) k++;
+        int q = i - x.Ini[k]; j = x.De[k] + q; antes = NADA; f = 1;
+        if (x.FimCortado && i >= x.Dur) { q = i - x.Dur; antes = j; j = NADA; f = q < EMENDA ? q / (float)EMENDA : 1; }
+        else if (q < EMENDA && (k > 0 || x.De[k] > 0)) { f = q / (float)EMENDA; if (k > 0) antes = x.Ate[k - 1] + q; }
+    }
+
+    // Refaz os picos da onda com os efeitos, passando a gravacao inteira pelo mesmo caminho do Tocar, em pedacos ao mesmo tempo. Volumes em 100%: a onda ja estica sozinha
+    float[] medeV, medeM; int medeDe;
+    Mistura(Mistura o, Cortes c) { cortes = c; v = o.v; m = o.m; gv = o.gv; gm = o.gm; afinada = o.afinada; Eco = o.Eco; Atraso = o.Atraso; Efeitos = o.Efeitos; CriarEco(); }
+    public void Medir(out float[] voz, out float[] musica)
+    {
+        var cs = cortes; int fim = cs.Dur; var a = new float[(fim + BLOCO - 1) / BLOCO]; var b = new float[a.Length]; int partes = Math.Max(1, Math.Min(Environment.ProcessorCount - 2, fim / 480000)), blocos = (fim + BLOCO - 1) / BLOCO;
+        System.Threading.Tasks.Parallel.For(0, partes, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = partes }, p =>
+        {
+            int de = (int)((long)blocos * p / partes) * BLOCO, ate = Math.Min(fim, (int)((long)blocos * (p + 1) / partes) * BLOCO); var x = new Mistura(this, cs) { medeV = a, medeM = b, medeDe = de };
+            x.Pular(Math.Max(0, de - 72000), false); var s = new short[9600]; while (x.Posicao < ate && x.Gerar(s, Math.Min(4800, ate - x.Posicao)) > 0) { } // 1,5 s antes, para eco e compressor ja estarem andando
+        });
+        voz = a; musica = b;
+    }
+
     // Enche "saida" (estereo) e devolve quantos quadros fez; 0 = acabou
     public int Gerar(short[] saida, int quadros)
     {
-        double av = Voz * gv, am = Musica * gm, ae = Eco * 0.9;
+        double av = Voz * gv, am = Musica * gm, ae = Estudio.Molhado(Eco);
         if (vozAgora < 0) { vozAgora = av; musicaAgora = am; ecoAgora = ae; desloca = deslocaNovo = Atraso * 48; }
-        int n = Math.Min(quadros, Total - Posicao), ini = Posicao, destino = pulo; var efeitos = Efeitos;
+        int n = Math.Min(quadros, Total - Posicao), ini = Posicao, destino = pulo; var efeitos = Efeitos; var cs = cortes;
         if (atual == null) atual = afinada ?? v; else if (passagem == 0 && afinada != null && afinada != atual) { proxima = afinada; passagem = TROCA; }
         if (destino >= 0 && n <= 0) { Limpar(); pulo = -1; Posicao = ini = destino; n = Math.Min(quadros, Total - ini); destino = -1; entrando = true; }
         for (int q = 0; q < n; q++)
@@ -307,11 +357,11 @@ public class Mistura
             int i = ini + q;
             vozAgora += (av - vozAgora) * 0.002; musicaAgora += (am - musicaAgora) * 0.002; ecoAgora += (ae - ecoAgora) * 0.002;
             if (troca == 0 && Atraso * 48 != desloca) { deslocaNovo = Atraso * 48; troca = TROCA; }
-            float s = Amostra(i - desloca);
+            int j, antes; float fj; Onde(cs, i, ref peca, out j, out antes, out fj); float s = Amostra(j, antes, fj, desloca);
             if (troca > 0)
             {
                 float f = troca / (float)TROCA;
-                s = s * f + Amostra(i - deslocaNovo) * (1 - f);
+                s = s * f + Amostra(j, antes, fj, deslocaNovo) * (1 - f);
                 if (--troca == 0) desloca = deslocaNovo;
             }
             if (passagem > 0 && --passagem == 0) atual = proxima;
@@ -330,7 +380,12 @@ public class Mistura
                     float[] a = passa[c][p]; int k = i % a.Length; float y = a[k], e = r + y * 0.5f;
                     a[k] = e; r = y - e * 0.5f;
                 }
-                float x = (float)((i * 2 < m.Length ? m[i * 2 + c] / 32768.0 * musicaAgora * estudio.Musica : 0) + (c == 0 ? esq : dir) + r * ecoAgora), b;
+                float mus = (float)((fj >= 1 ? Fundo(j, c) : Fundo(j, c) * fj + Fundo(antes, c) * (1 - fj)) * musicaAgora * estudio.Musica), canto = (float)((c == 0 ? esq : dir) + r * ecoAgora), x = mus + canto, b;
+                if (medeV != null)
+                {
+                    if (i >= medeDe) { int k = i / BLOCO; b = Math.Min(1.5f, Math.Abs(canto)); if (k < medeV.Length && b > medeV[k]) medeV[k] = b; b = Math.Min(1.5f, Math.Abs(mus)); if (k < medeM.Length && b > medeM[k]) medeM[k] = b; }
+                    continue;
+                }
                 if (Total - i < CAUDA) x *= (Total - i) / (float)CAUDA;
                 if (destino >= 0) x *= 1f - q / (float)n; else if (entrando && q < 480) x *= q / 480f;
                 b = Math.Abs(x);
@@ -398,10 +453,23 @@ public class Mistura
         return op.GetResults();
     }
 
-    // O mesmo som do Tocar, gravado num arquivo
-    public static void Fazer(string pasta, string saida, double voz, double musica, double eco, int atraso, int[] efeitos = null, int afina = 0, int tom = -1)
+    static Mistura Montar(string pasta, double voz, double musica, double eco, int atraso, int[] efeitos, int afina, int tom, Cortes cortes)
     {
-        var x = new Mistura(pasta) { Voz = (float)voz, Musica = (float)musica, Eco = (float)eco, Atraso = atraso, Efeitos = efeitos ?? Estudio.Padrao }; x.Afinar(afina, tom);
+        var x = new Mistura(pasta, cortes) { Voz = (float)voz, Musica = (float)musica, Eco = (float)eco, Atraso = atraso, Efeitos = efeitos ?? Estudio.Padrao }; x.Preparar(afina, tom, x.Efeitos[Estudio.RUIDO]); return x;
+    }
+
+    // O mesmo som do Tocar, inteiro na memoria, para cantar por cima
+    public static short[] Inteira(string pasta, double voz, double musica, double eco, int atraso, int[] efeitos, int afina, int tom, Cortes cortes = null)
+    {
+        var x = Montar(pasta, voz, musica, eco, atraso, efeitos, afina, tom, cortes); var r = new short[x.Total * 2]; var s = new short[9600]; int n, ja = 0;
+        while ((n = x.Gerar(s, 4800)) > 0) { Array.Copy(s, 0, r, ja, n * 2); ja += n * 2; }
+        return r;
+    }
+
+    // O mesmo som do Tocar, gravado num arquivo
+    public static void Fazer(string pasta, string saida, double voz, double musica, double eco, int atraso, int[] efeitos = null, int afina = 0, int tom = -1, Cortes cortes = null)
+    {
+        var x = Montar(pasta, voz, musica, eco, atraso, efeitos, afina, tom, cortes);
         using (var w = new BinaryWriter(new FileStream(saida, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16)))
         {
             uint dados = (uint)(x.Total * 4);
@@ -490,6 +558,7 @@ static class Pincel
     public static SolidColorBrush De(byte r, byte g, byte b) { var p = new SolidColorBrush(Color.FromRgb(r, g, b)); p.Freeze(); return p; }
     public static readonly SolidColorBrush Texto = De(255, 255, 255), Fraco = De(171, 171, 171), Fundo = De(39, 39, 39), Linha = De(68, 68, 68), Aviso = De(255, 153, 164);
     public static readonly SolidColorBrush Voz = De(238, 90, 112), Musica = De(196, 196, 196), VozApagada = De(112, 62, 71), MusicaApagada = De(80, 80, 80);
+    public static readonly SolidColorBrush Marca = new SolidColorBrush(Color.FromArgb(44, 255, 255, 255)), Beirada = Voz;
     public static readonly SolidColorBrush Mira = Fina(); static SolidColorBrush Fina() { var p = new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)); p.Freeze(); return p; }
     public static readonly Typeface Miudo = new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     public static FormattedText Escrever(Visual v, string t, Typeface f, double tam, Brush cor) { return new FormattedText(t, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, f, tam, cor, VisualTreeHelper.GetDpi(v).PixelsPerDip); }
@@ -507,7 +576,7 @@ class Onda : FrameworkElement
     // As barras sao desenhadas sempre em 100%; o volume so estica ou encolhe cada metade
     readonly ContainerVisual barras = new ContainerVisual(), ladoV = new ContainerVisual(), ladoM = new ContainerVisual(), frenteV = new ContainerVisual(), frenteM = new ContainerVisual();
     readonly ScaleTransform altV = new ScaleTransform(1, 1), altM = new ScaleTransform(1, 1); readonly RectangleGeometry area = new RectangleGeometry();
-    readonly Camada apagV = new Camada(), apagM = new Camada(), acesV = new Camada(), acesM = new Camada(), regua = new Camada(), linha = new Camada(), rotulo = new Camada(), marca = new Camada(); readonly Visual[] camadas;
+    readonly Camada apagV = new Camada(), apagM = new Camada(), acesV = new Camada(), acesM = new Camada(), regua = new Camada(), escolha = new Camada(), linha = new Camada(), rotulo = new Camada(), marca = new Camada(); readonly Visual[] camadas;
     readonly ScaleTransform cresce = new ScaleTransform(1, 1); readonly TranslateTransform tLinha = new TranslateTransform(), tRotulo = new TranslateTransform(), tMarca = new TranslateTransform();
     readonly RectangleGeometry corte = new RectangleGeometry(); string rotuloTexto; double rotuloLargo, nitidez = 1;
     protected override int VisualChildrenCount { get { return camadas == null ? 0 : camadas.Length; } }
@@ -520,7 +589,7 @@ class Onda : FrameworkElement
         frenteV.Clip = frenteM.Clip = corte; frenteV.Children.Add(acesV); frenteM.Children.Add(acesM); ladoV.Transform = altV; ladoM.Transform = altM;
         ladoV.Children.Add(apagV); ladoV.Children.Add(frenteV); ladoM.Children.Add(apagM); ladoM.Children.Add(frenteM); barras.Transform = cresce; barras.Clip = area; barras.Children.Add(ladoM); barras.Children.Add(ladoV);
         linha.Transform = tLinha; rotulo.Transform = tRotulo; marca.Transform = tMarca; linha.Opacity = rotulo.Opacity = 0;
-        camadas = new Visual[] { barras, regua, linha, rotulo, marca }; foreach (var c in camadas) AddVisualChild(c);
+        camadas = new Visual[] { barras, escolha, regua, linha, rotulo, marca }; foreach (var c in camadas) AddVisualChild(c);
         LayoutUpdated += delegate { Nitidez(); }; foreach (var c in new[] { apagV, apagM, acesV, acesM }) RenderOptions.SetBitmapScalingMode(c, BitmapScalingMode.Linear);
     }
 
@@ -553,13 +622,16 @@ class Onda : FrameworkElement
         tLinha.X = Math.Round(mouse * nitidez) / nitidez; tRotulo.X = Math.Round(Math.Min(w - LADO - rotuloLargo, Math.Max(LADO, mouse - rotuloLargo / 2)) * nitidez) / nitidez;
     }
     protected override AutomationPeer OnCreateAutomationPeer() { return new Par(this); }
-    class Par : FrameworkElementAutomationPeer, IRangeValueProvider
+    class Par : FrameworkElementAutomationPeer, IRangeValueProvider, IValueProvider
     {
         Onda O { get { return (Onda)Owner; } }
         public Par(Onda o) : base(o) { }
         protected override AutomationControlType GetAutomationControlTypeCore() { return AutomationControlType.Slider; }
         protected override string GetNameCore() { return O.Vivo ? "Som ao vivo" : "Posição na gravação, em segundos"; }
-        public override object GetPattern(PatternInterface p) { return p == PatternInterface.RangeValue && O.Pode ? this : base.GetPattern(p); }
+        // Pedaco marcado, em segundos: "2.5-4"
+        string IValueProvider.Value { get { return O.Marcado ? string.Format(CultureInfo.InvariantCulture, "{0:0.00}-{1:0.00}", O.MarcaDe / 48000.0, O.MarcaAte / 48000.0) : ""; } }
+        public void SetValue(string t) { var p = t.Split('-'); O.Marcar((int)(double.Parse(p[0], CultureInfo.InvariantCulture) * 48000), (int)(double.Parse(p[1], CultureInfo.InvariantCulture) * 48000)); }
+        public override object GetPattern(PatternInterface p) { if (p == PatternInterface.Value) return O.Corta && O.Pode ? this : null; return p == PatternInterface.RangeValue && O.Pode ? this : base.GetPattern(p); }
         public bool IsReadOnly { get { return false; } }
         public double LargeChange { get { return 5; } } public double SmallChange { get { return 5; } }
         public double Maximum { get { return O.total / 48000.0; } } public double Minimum { get { return 0; } } public double Value { get { return O.pos / 48000.0; } }
@@ -568,7 +640,28 @@ class Onda : FrameworkElement
 
     bool Pode { get { return !Vivo && voz != null && total > 0; } }
     public int Pos { get { return pos; } set { if (arrasta || pos == value) return; pos = value; Mover(); } }
-    public void Limpar(string aviso) { voz = musica = null; total = pos = 0; arrasta = false; pronta = false; Aviso = aviso; InvalidateVisual(); }
+    // Modo de cortar: arrastar marca um pedaco, as beiradas dele ajustam e um clique simples so muda o ponto
+    bool corta; public bool Corta { get { return corta; } set { corta = value; marcaDe = marcaAte = pega = 0; Cursor = Cursors.Hand; PintarMarca(); } }
+    int marcaDe, marcaAte, pega, ancora, beirada = 2; double mouseDe; public event Action Marcou;
+    public int MarcaDe { get { return marcaDe; } } public int MarcaAte { get { return marcaAte; } } public bool Marcado { get { return marcaAte > marcaDe; } }
+    int Fim { get { return Math.Max(0, total - Mistura.CAUDA); } }
+    public void Marcar(int a, int b) { a = Math.Max(0, Math.Min(Fim, a)); b = Math.Max(0, Math.Min(Fim, b)); marcaDe = Math.Min(a, b); marcaAte = Math.Max(a, b); PintarMarca(); if (Marcou != null) Marcou(); }
+    double Lugar(int q) { return LADO + (ActualWidth - 2 * LADO) * (total > 0 ? (double)q / total : 0); }
+    int Beirada(double x) { if (!Marcado) return 0; double a = Math.Abs(x - Lugar(marcaDe)), b = Math.Abs(x - Lugar(marcaAte)); return Math.Min(a, b) > 9 ? 0 : a < b ? 1 : 2; }
+    void Puxar(int q)
+    {
+        int fixo = pega == 1 ? marcaAte : pega == 2 ? marcaDe : ancora; beirada = q < fixo ? 1 : 2; if (pega != 3) pega = beirada; Marcar(fixo, q);
+    }
+    void PintarMarca()
+    {
+        using (var d = escolha.RenderOpen())
+        {
+            if (!corta || !Marcado || !Pode) return; double a = Lugar(marcaDe), b = Lugar(marcaAte), topo = TOPO, baixo = ActualHeight - 4, meio = (topo + baixo) / 2;
+            d.DrawRectangle(Pincel.Marca, null, new Rect(a, topo, b - a, Math.Max(0, baixo - topo)));
+            foreach (double x in new[] { a, b }) { d.DrawRectangle(Pincel.Beirada, null, new Rect(x - 1, topo, 2, Math.Max(0, baixo - topo))); d.DrawRoundedRectangle(Pincel.Beirada, null, new Rect(x - 4, meio - 16, 8, 32), 4, 4); }
+        }
+    }
+    public void Limpar(string aviso) { passo = 0; Corta = false; voz = musica = null; total = pos = 0; arrasta = false; pronta = false; Aviso = aviso; InvalidateVisual(); }
     public void Mostrar(float[] v, float[] m, int t)
     {
         double maior = Math.Max(Maior(v, 0, v.Length), Maior(m, 0, m.Length));
@@ -576,26 +669,62 @@ class Onda : FrameworkElement
         if (SystemParameters.ClientAreaAnimation) cresce.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.05, 1, TimeSpan.FromMilliseconds(380)) { EasingFunction = new CubicEase() });
         InvalidateVisual();
     }
+    // Depois de um corte: o desenho novo entra na hora, na mesma altura
+    public float[] BarrasVoz { get { return voz; } } public float[] BarrasMusica { get { return musica; } }
+    public void Recortar(float[] v, float[] m, int t) { passo = 0; voz = v; musica = m; total = t; pos = Math.Min(pos, t); marcaDe = marcaAte = 0; pronta = false; InvalidateVisual(); }
+    // As barras deslizam ate o desenho novo em poucos passos. Se pintar ficar lento, vai direto
+    float[] deV, deM, paraV, paraM; int passo;
+    public void Trocar(float[] v, float[] m) { if (voz == null || v.Length != voz.Length || m.Length != musica.Length) return; deV = voz; deM = musica; paraV = v; paraM = m; passo = 1; }
+    public void Andar()
+    {
+        if (passo == 0) return; const int PASSOS = 5; if (ultimaPintura > 12) passo = PASSOS;
+        if (passo >= PASSOS) { voz = paraV; musica = paraM; passo = 0; deV = deM = paraV = paraM = null; }
+        else { float f = passo / (float)PASSOS; f = f * (2 - f); voz = Meio(deV, paraV, f); musica = Meio(deM, paraM, f); passo++; }
+        pronta = false; InvalidateVisual();
+    }
+    static float[] Meio(float[] a, float[] b, float f) { var r = new float[a.Length]; for (int i = 0; i < r.Length; i++) r[i] = a[i] + (b[i] - a[i]) * f; return r; }
+    double ultimaPintura; readonly System.Diagnostics.Stopwatch cronometro = new System.Diagnostics.Stopwatch();
     public void Volumes(double v, double m) { if (v == volVoz && m == volMusica) return; volVoz = v; volMusica = m; Esticar(); }
     void Esticar() { altV.ScaleY = Vivo ? 1 : Math.Max(0.01, Math.Pow(volVoz, 0.75)); altM.ScaleY = Vivo ? 1 : Math.Max(0.01, Math.Pow(volMusica, 0.75)); }
     public void Comecar() { vivoV.Clear(); vivoM.Clear(); Vivo = true; pronta = false; InvalidateVisual(); }
     public void Somar(int v, int m) { vivoV.Add(v / 32768f); vivoM.Add(m / 32768f); if (vivoV.Count > 4000) { vivoV.RemoveRange(0, 2000); vivoM.RemoveRange(0, 2000); } InvalidateVisual(); }
 
     int De(double x) { return (int)Math.Max(0, Math.Min(total, (x - LADO) / (ActualWidth - 2 * LADO) * total)); }
-    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) { Focus(); if (!Pode) return; arrasta = CaptureMouse(); pos = De(e.GetPosition(this).X); e.Handled = true; InvalidateVisual(); }
-    protected override void OnMouseMove(MouseEventArgs e) { mouse = e.GetPosition(this).X; if (arrasta) { pos = De(mouse); Mover(); } Apontar(); }
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) { if (!arrasta) return; arrasta = false; ReleaseMouseCapture(); if (Buscou != null) Buscou(pos); }
-    protected override void OnLostMouseCapture(MouseEventArgs e) { arrasta = false; }
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) { Focus(); if (!Pode) return; if (corta) { mouseDe = e.GetPosition(this).X; pega = Beirada(mouseDe); if (pega == 0) { pega = 3; ancora = -1; } CaptureMouse(); e.Handled = true; return; } arrasta = CaptureMouse(); pos = De(e.GetPosition(this).X); e.Handled = true; InvalidateVisual(); }
+    protected override void OnMouseMove(MouseEventArgs e) {
+        mouse = e.GetPosition(this).X;
+        if (corta)
+        {
+            if (pega == 3 && ancora < 0 && Math.Abs(mouse - mouseDe) >= 4) ancora = De(mouseDe);
+            if (pega != 0 && (pega != 3 || ancora >= 0)) Puxar(De(mouse));
+            var c = pega == 1 || pega == 2 || pega == 0 && Beirada(mouse) != 0 ? Cursors.SizeWE : Cursors.Hand; if (Cursor != c) Cursor = c;
+        }
+        if (arrasta) { pos = De(mouse); Mover(); } Apontar();
+    }
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) {
+        if (pega != 0) // o ponto de tocar vai para a beirada mexida: o play mostra onde o corte cai
+        {
+            int q = pega == 3 && ancora < 0 ? De(mouseDe) : pega == 2 ? marcaAte : marcaDe; pega = 0; ReleaseMouseCapture(); if (Buscou != null) Buscou(q); return;
+        }
+        if (!arrasta) return; arrasta = false; ReleaseMouseCapture(); if (Buscou != null) Buscou(pos);
+    }
+    protected override void OnLostMouseCapture(MouseEventArgs e) { arrasta = false; pega = 0; }
     protected override void OnMouseLeave(MouseEventArgs e) { mouse = -1; Apontar(); }
     protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e) { InvalidateVisual(); }
     protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e) { InvalidateVisual(); }
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (!Pode || Buscou == null) return;
+        if (corta && (e.Key == Key.Left || e.Key == Key.Right)) // setas: ajuste fino da ultima beirada; com Shift, marca a partir do ponto
+        {
+            int lado = e.Key == Key.Left ? -1 : 1; bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+            if (Marcado || shift) { int fixo = !Marcado ? pos : beirada == 1 ? marcaAte : marcaDe, q = (!Marcado ? pos : beirada == 1 ? marcaDe : marcaAte) + lado * (shift ? 48000 : 4800); q = Math.Max(0, Math.Min(Fim, q)); beirada = q < fixo ? 1 : 2; Marcar(fixo, q); Buscou(q); e.Handled = true; return; }
+        }
         if (e.Key == Key.Left) Buscou(pos - 240000); else if (e.Key == Key.Right) Buscou(pos + 240000); else if (e.Key == Key.Home) Buscou(0); else return;
         e.Handled = true;
     }
 
+    public static string Fino(long quadros) { long t = (quadros + 2400) / 4800; return t / 600 + ":" + (t / 10 % 60).ToString("00") + "," + t % 10; }
     public static string Tempo(long quadros) { long t = Math.Max(0, quadros) / 48000; return t / 60 + ":" + (t % 60).ToString("00"); }
     static float Maior(float[] a, double de, double ate) { float r = 0; int f = Math.Min(a.Length, Math.Max((int)de + 1, (int)Math.Ceiling(ate))); for (int i = Math.Max(0, (int)de); i < f; i++) if (a[i] > r) r = a[i]; return r; }
 
@@ -633,7 +762,7 @@ class Onda : FrameworkElement
         {
             double av, am;
             if (Vivo) { int q = vivoV.Count - n + i; av = Math.Pow(vivoV[q], 0.45) * 0.9; am = Math.Pow(vivoM[q], 0.45) * 0.9; }
-            else { double de = (double)i * musica.Length / n, ate = (double)(i + 1) * musica.Length / n; av = Math.Pow(Maior(voz, de, ate) * escala, 0.75); am = Math.Pow(Maior(musica, de, ate) * escala, 0.75); }
+            else { double b = (double)total / Mistura.BLOCO / n, de = i * b, ate = de + b; av = Math.Pow(Maior(voz, de, ate) * escala, 0.75); am = Math.Pow(Maior(musica, de, ate) * escala, 0.75); }
             hv[i] = (int)Math.Round(Math.Max(2, Math.Min(1, av) * meia) * z); hm[i] = (int)Math.Round(Math.Max(2, Math.Min(1, am) * meia) * z);
         }
         double cima = Math.Round((meio - 1.5) * z) / z, baixo = Math.Round((meio + 1.5) * z) / z;
@@ -671,7 +800,7 @@ class Onda : FrameworkElement
         if (!Vivo && pronta && (feita != RenderSize || feitaZ != nitidez)) Acompanhar(meio, meia);
         else if (Vivo || !pronta)
         {
-            Pintar(meio, meia);
+            cronometro.Restart(); Pintar(meio, meia); ultimaPintura = cronometro.Elapsed.TotalMilliseconds;
         }
         altM.CenterY = meio - 1.5; altV.CenterY = meio + 1.5; area.Rect = new Rect(0, topo, w, baixo - topo); Esticar();
         cresce.CenterY = meio;
@@ -683,12 +812,12 @@ class Onda : FrameworkElement
             for (int q = 0; q < seg; q += passo)
             {
                 var t = Pincel.Escrever(this, Tempo(q * 48000L), Pincel.Miudo, 12, Pincel.Fraco); double x = LADO + (w - 2 * LADO) * q * 48000.0 / total;
-                if (x + t.Width / 2 < w - LADO - ultimo.Width - 14) r.DrawText(t, new Point(q == 0 ? LADO : x - t.Width / 2, 0));
+                if (x + t.Width / 2 < w - LADO - ultimo.Width - 14 && Tempo(q * 48000L) != Tempo(total - 57600)) r.DrawText(t, new Point(q == 0 ? LADO : x - t.Width / 2, 0));
             }
         }
         using (var l = linha.RenderOpen()) l.DrawRectangle(Pincel.Mira, null, new Rect(0, topo, 1, baixo - topo));
         using (var m = marca.RenderOpen()) { m.DrawRoundedRectangle(Pincel.Texto, null, new Rect(-1.5, topo - 8, 3, baixo - topo + 10), 1.5, 1.5); m.DrawRoundedRectangle(Pincel.Texto, null, new Rect(-5.5, topo - 17, 11, 14), 3, 3); }
-        rotuloTexto = null; Mover(); Apontar();
+        PintarMarca(); rotuloTexto = null; Mover(); Apontar();
     }
 }
 // Botoes da mesa: dois cliques voltam ao padrao. A rodinha rola o painel; so ajusta o botao se ele foi clicado antes ou se nao ha o que rolar
@@ -723,8 +852,11 @@ public class Item : INotifyPropertyChanged
     public void Conferir() { Mp3s.RemoveAll(delegate(Versao v) { return !File.Exists(v.Arq); }); } // apagado por fora
     public string Base { get { return SemNome ? "Karaoke " + Data.ToString("yyyy-MM-dd HH'h'mm") : Path.GetFileName(Pasta); } }
     public string Livre() { for (int k = 1; ; k++) { string q = Path.Combine(Pasta, Base + (k == 1 ? "" : " (" + k + ")") + ".mp3"); if (!File.Exists(q)) return q; } }
-    public string Pasta; public bool SemNome; public DateTime Data; public long Quadros;
+    public string LivreVideo() { for (int k = 1; ; k++) { string q = Path.Combine(Pasta, Base + (k == 1 ? "" : " (" + k + ")") + ".mp4"); if (!File.Exists(q)) return q; } }
+    public string Video { get { return Path.Combine(Pasta, Camera.PRONTO); } } public bool TemVideo { get { return File.Exists(Video); } }
+    public Imagem Imagem = new Imagem(); public string Pasta; public bool SemNome; public DateTime Data; public long Quadros;
     public int Voz = 100, Musica = 100, Eco = 25, Atraso; public int Afina, Tom = -1; public int[] Efeitos = (int[])Estudio.Padrao.Clone();
+    Cortes cortes; public Cortes Cortes { get { return cortes; } set { cortes = value; Quadros = value.Dur; Avisar("Duracao"); } }
     string nome = "", info = "";
     public string Nome { get { return nome; } set { nome = value; Avisar("Nome"); Avisar("NomeExcluir"); Avisar("Detalhe"); } }
     public string Info { get { return info; } set { if (info == value) return; info = value; Avisar("Info"); } }
@@ -734,7 +866,13 @@ public class Item : INotifyPropertyChanged
     void Avisar(string p) { if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs(p)); }
     public override string ToString() { return nome; }
 
-    public string Ajustes { get { string r = Voz + " " + Musica + " " + Eco + " " + Atraso; bool tem = Afina != 0 || Tom != -1; for (int k = 0; k < Estudio.QTD; k++) tem |= Efeitos[k] != Estudio.Padrao[k]; return tem ? r + " " + string.Join(" ", Efeitos) + " " + Afina + " " + Tom : r; } } // sem efeitos, igual ao formato antigo
+    public string Ajustes { get { string r = Voz + " " + Musica + " " + Eco + " " + Atraso; bool tem = Afina != 0 || Tom != -1; for (int k = 0; k < Estudio.QTD; k++) tem |= Efeitos[k] != Estudio.Padrao[k]; return (tem ? r + " " + string.Join(" ", Efeitos) + " " + Afina + " " + Tom : r) + cortes + " v2"; } } // v2 = escala nova dos efeitos
+    static string Atualizar(string a) // linha da escala antiga -> a mesma coisa na nova
+    {
+        if (string.IsNullOrEmpty(a) || a.EndsWith(" v2")) return a; var p = a.Split(' ');
+        try { if (p.Length < 4) return a; p[2] = Estudio.ConverterEco(int.Parse(p[2])).ToString(); if (p.Length >= 4 + Estudio.QTD) for (int k = 0; k < Estudio.QTD; k++) p[4 + k] = Estudio.Converter(k, int.Parse(p[4 + k])).ToString(); } catch (FormatException) { return a; }
+        if (p.Length == 4 + Estudio.QTD) return string.Join(" ", p) + " 0 -1 v2"; return string.Join(" ", p) + " v2";
+    }
     public bool Mp3Velho { get { return Mp3s.Count > 0 && Igual == null; } }
     static string Quando(DateTime d) { return d.ToString("d 'de' MMM, HH:mm", new CultureInfo("pt-BR")).Replace(".", ""); }
     public void Resumir() { Info = Onda.Tempo(Quadros) + (SemNome ? "" : "  ·  " + Quando(Data)) + (Mp3 == null ? "" : Mp3Velho ? "  ·  MP3 antigo" : "  ·  MP3 salvo"); }
@@ -747,17 +885,19 @@ public class Item : INotifyPropertyChanged
         i.SemNome = DateTime.TryParseExact(n, "yyyy-MM-dd HH-mm-ss", null, DateTimeStyles.None, out q);
         i.Data = i.SemNome ? q : File.GetCreationTime(m); i.Nome = i.SemNome ? Quando(q) : n;
         foreach (string q3 in Directory.GetFiles(pasta, "*.mp3")) i.Mp3s.Add(new Versao { Arq = q3 });
+        int inteiro = (int)i.Quadros; i.Cortes = new Cortes(inteiro);
         try
         {
-            string[] a = File.ReadAllLines(Path.Combine(pasta, "ajustes.txt")), v = a[0].Split(' ');
+            string[] a = File.ReadAllLines(Path.Combine(pasta, "ajustes.txt")), v = Atualizar(a[0]).Replace(" v2", "").Split(' ');
+            if (v[v.Length - 1].StartsWith("c:")) { try { i.Cortes = Cortes.Ler(v[v.Length - 1], inteiro); } catch (Exception) { } Array.Resize(ref v, v.Length - 1); }
             i.Voz = int.Parse(v[0]); i.Musica = int.Parse(v[1]); i.Eco = int.Parse(v[2]); i.Atraso = int.Parse(v[3]); if (v.Length >= 4 + Estudio.QTD) for (int k = 0; k < Estudio.QTD; k++) i.Efeitos[k] = Math.Max(0, Math.Min(100, int.Parse(v[4 + k]))); if (v.Length >= 6 + Estudio.QTD) { i.Afina = Math.Max(0, Math.Min(100, int.Parse(v[4 + Estudio.QTD]))); i.Tom = Math.Max(-1, Math.Min(24, int.Parse(v[5 + Estudio.QTD]))); }
-            if (a.Length > 1 && a[1] != "" && i.Mp3s.Count == 1) i.Mp3s[0].Com = a[1];
-            for (int k = 2; k < a.Length; k++) { var c = a[k].Split('\t'); if (c.Length != 2) continue; string arq = Path.Combine(pasta, c[0]); if (File.Exists(arq)) i.Fez(arq, c[1] == "" ? null : c[1]); }
+            if (a.Length > 1 && a[1] != "" && i.Mp3s.Count == 1) i.Mp3s[0].Com = Atualizar(a[1]);
+            for (int k = 2; k < a.Length; k++) { var c = a[k].Split('\t'); if (c.Length != 2) continue; string arq = Path.Combine(pasta, c[0]); if (File.Exists(arq)) i.Fez(arq, c[1] == "" ? null : Atualizar(c[1])); }
         }
         catch (Exception) { } // ainda sem ajustes guardados
-        i.Resumir(); return i;
+        i.Imagem = Imagem.Abrir(pasta); i.Resumir(); return i;
     }
-    public void Guardar() { try { string t = Ajustes + "\r\n" + (Mp3s.Count > 0 ? Mp3s[Mp3s.Count - 1].Com : "") + "\r\n"; if (Mp3s.Count > 1) foreach (var v in Mp3s) t += Path.GetFileName(v.Arq) + "\t" + v.Com + "\r\n"; File.WriteAllText(Path.Combine(Pasta, "ajustes.txt"), t); } catch (Exception) { } }
+    public void Guardar() { try { string t = Ajustes + "\r\n" + (Mp3s.Count > 0 ? Mp3s[Mp3s.Count - 1].Com : "") + "\r\n"; if (Mp3s.Count > 1) foreach (var v in Mp3s) t += Path.GetFileName(v.Arq) + "\t" + v.Com + "\r\n"; File.WriteAllText(Path.Combine(Pasta, "ajustes.txt"), t); } catch (Exception) { } Imagem.Guardar(Pasta); }
 }
 
 public class Janela : Window
@@ -799,6 +939,12 @@ public class Janela : Window
         Achar<Button>("minimizar").Click += delegate { WindowState = WindowState.Minimized; }; Achar<Button>("fechar").Click += delegate { Close(); }; maximizar.Click += delegate { AlternarTamanho(); }; StateChanged += delegate { Encaixar(); };
         Achar<Button>("ajustar").Click += delegate { Painel(!painel.IsVisible); }; Achar<Button>("painelFechar").Click += delegate { Painel(false); }; nome.MouseLeftButtonUp += delegate { Renomear(); };
         gravar.Click += delegate { Pausar(); EscutarMic.falha = null; EscutarMic.Pedir(2); };
+        Achar<Button>("porCima").Click += delegate { CantarPorCima(); };
+        Achar<Button>("cortar").Click += delegate { ModoCorte(!onda.Corta); }; Achar<Button>("corteFechar").Click += delegate { ModoCorte(false); }; onda.Marcou += VerCorte;
+        Achar<Button>("corteTirar").Click += delegate { Cortar(false); }; Achar<Button>("corteManter").Click += delegate { Cortar(true); }; Achar<Button>("corteVoltar").Click += delegate { SemCortes(); };
+        camera = Achar<CheckBox>("camera"); video = Achar<MediaElement>("video"); previa = Achar<Border>("previa"); Achar<Image>("previaImagem").Source = previaImg;
+        RoutedEventHandler filmou = delegate { if (camera.IsChecked == Camera.Ligada) return; EscutarMic.falha = null; if (camera.IsChecked == true) Camera.Ligar(); else Camera.Desligar(); }; camera.Checked += filmou; camera.Unchecked += filmou;
+        video.MediaFailed += delegate { Ver(video, false); Ver(Achar<TextBlock>("videoTexto"), true); }; Achar<Button>("salvarVideo").Click += delegate { SalvarVideo(); };
         parar.Click += delegate { if (EscutarMic.fase == 2) EscutarMic.Pedir(2); };
         RoutedEventHandler trocou = delegate { if (ouvir.IsChecked != EscutarMic.Ligado) { EscutarMic.falha = null; EscutarMic.Pedir(1); } }; ouvir.Checked += trocou; ouvir.Unchecked += trocou;
         RoutedEventHandler calou = delegate { if (palcoOuvir.IsChecked != (EscutarMic.Ligado && !EscutarMic.mudo)) EscutarMic.Pedir(1); }; palcoOuvir.Checked += calou; palcoOuvir.Unchecked += calou;
@@ -814,9 +960,9 @@ public class Janela : Window
         lista.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(delegate(object o, RoutedEventArgs e) { var b = e.OriginalSource as Button; if (b != null) Excluir(b.DataContext as Item); }));
         lista.KeyDown += delegate(object o, KeyEventArgs e) { if (e.Key == Key.Delete) { Excluir(Atual); e.Handled = true; } };
         var menu = new ContextMenu { Style = (Style)raiz.FindResource("Menu"), HasDropShadow = true };
-        Menu(menu, "Renomear", Renomear); Menu(menu, "Salvar em MP3", Salvar); Menu(menu, "Abrir pasta", AbrirPasta); Menu(menu, "Excluir", delegate { Excluir(Atual); });
-        lista.ContextMenu = menu; lista.ContextMenuOpening += delegate(object o, ContextMenuEventArgs e) { if (Atual == null) e.Handled = true; };
-        var opcoes = new ContextMenu { Style = (Style)raiz.FindResource("Menu"), HasDropShadow = true }; Menu(opcoes, "Renomear", Renomear); Menu(opcoes, "Abrir pasta", AbrirPasta); Menu(opcoes, "Excluir", delegate { Excluir(Atual); });
+        Menu(menu, "Cortar", delegate { ModoCorte(true); }); Menu(menu, "Cantar por cima", CantarPorCima); Menu(menu, "Renomear", Renomear); Menu(menu, "Salvar MP3", Salvar); Menu(menu, "Salvar vídeo", SalvarVideo); var menuVideo = (MenuItem)menu.Items[menu.Items.Count - 1]; Menu(menu, "Abrir pasta", AbrirPasta); Menu(menu, "Excluir", delegate { Excluir(Atual); });
+        lista.ContextMenu = menu; lista.ContextMenuOpening += delegate(object o, ContextMenuEventArgs e) { if (Atual == null) e.Handled = true; else Ver(menuVideo, Atual.TemVideo); };
+        var opcoes = new ContextMenu { Style = (Style)raiz.FindResource("Menu"), HasDropShadow = true }; Menu(opcoes, "Cortar", delegate { ModoCorte(true); }); Menu(opcoes, "Cantar por cima", CantarPorCima); Menu(opcoes, "Renomear", Renomear); Menu(opcoes, "Abrir pasta", AbrirPasta); Menu(opcoes, "Excluir", delegate { Excluir(Atual); });
         Achar<Button>("mais").Click += delegate { opcoes.PlacementTarget = Achar<Button>("mais"); opcoes.Placement = PlacementMode.Bottom; AbrirMenu(opcoes); };
 
         Achar<Button>("salvarMais").Click += delegate
@@ -841,7 +987,7 @@ public class Janela : Window
         Achar<Button>("sugestao").Click += delegate { Efeitos(Estudio.Sugestao); };
         foreach (var r in new[] { mVoz, mMusica, mEco, mAtraso, volume, palcoVolume }) r.Loaded += PrepararRegua;
         Achar<Button>("parar").ToolTip = EscutarMic.DicaParar;
-        Achar<Button>("restaurar").Click += delegate { Restaurar(); };
+        Achar<Button>("restaurar").Click += delegate { if (abaVideo) RestaurarImagem(); else Restaurar(); };
         salvar.Click += delegate { Salvar(); };
         Achar<Button>("renomear").Click += delegate { if (editor.IsVisible) Nomear(); else Renomear(); };
         editor.KeyDown += delegate(object o, KeyEventArgs e) { if (e.Key == Key.Enter) { e.Handled = true; Nomear(); } else if (e.Key == Key.Escape) { e.Handled = true; FecharEditor(); } };
@@ -849,15 +995,39 @@ public class Janela : Window
         Achar<Button>("recadoBotao").Click += delegate { var a = recadoAcao; FecharRecado(); if (a != null) a(); };
 
         Mesa.Rolagem(Achar<ScrollViewer>("rolagem")); Mesa.Ligar(mVoz, 100); Mesa.Ligar(mMusica, 100); Mesa.Ligar(mEco, 25); Mesa.Ligar(mAtraso, 0); Mesa.Ligar(mAfina, 0); for (int k = 0; k < Estudio.QTD; k++) Mesa.Ligar(mE[k], Estudio.Padrao[k]);
-        PreviewKeyDown += Teclas;
+        Digitar(mVoz, "nVoz"); Digitar(mMusica, "nMusica"); Digitar(mEco, "nEco"); Digitar(mAtraso, "nAtraso"); Digitar(mAfina, "nAfina"); for (int k = 0; k < Estudio.QTD; k++) Digitar(mE[k], "nE" + k);
+        PrepararImagem(); Aba(false); PreviewKeyDown += Teclas;
         // Depois de clicar com o mouse, o espaco volta a ser tocar e pausar
-        AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(delegate { if (InputManager.Current.MostRecentInputDevice is MouseDevice && !editor.IsVisible) onda.Focus(); }), true);
+        AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(delegate(object o, RoutedEventArgs e) { if (digitando != null && digitandoEm != e.OriginalSource) digitando(true); if (InputManager.Current.MostRecentInputDevice is MouseDevice && !editor.IsVisible && digitando == null) onda.Focus(); }), true);
         SizeChanged += delegate { Escalar(); }; SourceInitialized += delegate { Escurecer(); Encaixar(); };
         LembrarPosicao();
         if (EscutarMic.Teste) { ShowActivated = false; ShowInTaskbar = false; WindowState = WindowState.Normal; WindowStartupLocation = WindowStartupLocation.Manual; Left = -6000; Top = 60; }
         relogio.Tick += delegate { Atualizar(); };
         Listar(); Atualizar(); relogio.Start();
         ThreadPool.QueueUserWorkItem(delegate { EscutarMic.Recuperar(); Dispatcher.BeginInvoke((Action)delegate { int n = EscutarMic.recuperadas; if (n == 0) return; EscutarMic.recuperadas = 0; Listar(); Recado(n == 1 ? "Recuperei uma gravação interrompida." : "Recuperei " + n + " gravações interrompidas.", null, null); }); });
+    }
+
+    // O numero embaixo de cada ajuste vira uma caixa de texto: clique nele, ou digite com o botao em foco
+    Action<bool> digitando; object digitandoEm;
+    void Digitar(Slider s, string nome)
+    {
+        var n = Achar<TextBlock>(nome); var pai = (Panel)n.Parent; int lugar = pai.Children.IndexOf(n); pai.Children.RemoveAt(lugar); n.VerticalAlignment = VerticalAlignment.Center; string titulo = AutomationProperties.GetName(s);
+        var b = new Button { Name = "digitar_" + nome, Style = (Style)raiz.FindResource("Quieto"), Content = n, Height = 24, Padding = new Thickness(9, 0, 9, 0), HorizontalAlignment = HorizontalAlignment.Center, Cursor = Cursors.IBeam, ToolTip = "Clique para digitar" }; AutomationProperties.SetName(b, "Digitar o valor: " + titulo);
+        var t = new TextBox { Name = "valor_" + nome, Visibility = Visibility.Collapsed, Width = 58, Height = 24, MaxLength = 7, FontSize = 13, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Background = Pincel.De(30, 30, 30), Foreground = Pincel.Texto, CaretBrush = Pincel.Texto, SelectionBrush = Pincel.Voz, BorderBrush = Pincel.Voz, BorderThickness = new Thickness(0, 0, 0, 2), Padding = new Thickness(0) }; AutomationProperties.SetName(t, titulo);
+        var g = new Grid(); g.Children.Add(b); g.Children.Add(t); pai.Children.Insert(lugar, g);
+        Action<bool> fechar = null; fechar = delegate(bool vale)
+        {
+            if (digitando != fechar) return; digitando = null; digitandoEm = null; double v; string x = t.Text.Replace("%", "").Replace("ms", "").Replace('\u2212', '-').Replace(" ", "").Replace(',', '.');
+            if (vale && double.TryParse(x, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out v)) s.Value = Math.Max(s.Minimum, Math.Min(s.Maximum, Math.Round(v)));
+            bool tinha = t.IsKeyboardFocused; t.Visibility = Visibility.Collapsed; b.Visibility = Visibility.Visible; if (tinha) s.Focus(); // dai as setas continuam de 1 em 1
+        };
+        Action<string> abrir = delegate(string x)
+        {
+            if (digitando != null) digitando(true); digitando = fechar; digitandoEm = b; t.Text = x ?? s.Value.ToString("0"); b.Visibility = Visibility.Hidden; t.Visibility = Visibility.Visible; g.UpdateLayout();
+            if (!EscutarMic.Teste) t.Focus(); if (x == null) t.SelectAll(); else t.CaretIndex = x.Length;
+        };
+        b.Click += delegate { abrir(null); }; s.TextInput += delegate(object o, TextCompositionEventArgs e) { if (e.Text.Length == 1 && (char.IsDigit(e.Text[0]) || e.Text[0] == '-' && s.Minimum < 0)) { abrir(e.Text); e.Handled = true; } };
+        t.LostKeyboardFocus += delegate { fechar(true); }; t.KeyDown += delegate(object o, KeyEventArgs e) { if (e.Key == Key.Enter || e.Key == Key.Escape) { e.Handled = true; fechar(e.Key == Key.Enter); } };
     }
 
     static bool DentroDe<T>(object o) where T : DependencyObject { var d = o as DependencyObject; while (d != null) { if (d is T) return true; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d); } return false; }
@@ -875,12 +1045,15 @@ public class Janela : Window
 
     void Teclas(object o, KeyEventArgs e)
     {
-        if (editor.IsKeyboardFocused || palco.IsVisible) return;
+        if (Keyboard.FocusedElement is TextBox || palco.IsVisible) return;
         if (e.Key == Key.Space && !(Keyboard.FocusedElement is ButtonBase) && Atual != null) { Tocar(); e.Handled = true; }
+        else if (e.Key == Key.Escape && onda.Corta) { ModoCorte(false); e.Handled = true; }
+        else if (e.Key == Key.Delete && onda.Corta && !DentroDe<ListBox>(Keyboard.FocusedElement)) { Cortar(false); e.Handled = true; }
         else if (e.Key == Key.Escape && painel.IsVisible) { Painel(false); e.Handled = true; }
         else if (e.Key == Key.F2) { Renomear(); e.Handled = true; }
         else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) { Salvar(); e.Handled = true; }
         else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && pendente != null) { Desfazer(); e.Handled = true; }
+        else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && voltas.Count > 0) { VoltarCorte(); e.Handled = true; }
     }
 
     // Em telas grandes (TV) tudo cresce junto, nao so a onda
@@ -909,7 +1082,7 @@ public class Janela : Window
         return IntPtr.Zero;
     }
 
-    void Painel(bool sim) { Ver(painel, sim); Achar<Button>("ajustar").Background = sim ? Pincel.De(56, 56, 56) : Brushes.Transparent; if (sim) Surgir(painel); }
+    void Painel(bool sim) { if (sim) ModoCorte(false); recado.Margin = new Thickness(24, 0, sim ? 368 : 24, 20); Ver(painel, sim); Achar<Button>("ajustar").Background = sim ? Pincel.De(56, 56, 56) : Brushes.Transparent; if (sim) Surgir(painel); }
     void Restaurar()
     {
         var i = Atual; if (i == null) return; ConfirmarExclusao(); int[] b = { i.Voz, i.Musica, i.Eco, i.Atraso, i.Afina, i.Tom }, e = (int[])i.Efeitos.Clone();
@@ -946,12 +1119,121 @@ public class Janela : Window
     public void TrazerParaFrente() { if (EscutarMic.Teste) return; if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Topmost = true; Activate(); Topmost = false; }
     protected override void OnContentRendered(EventArgs e) { base.OnContentRendered(e); TrazerParaFrente(); }
 
+    // Camera: a previa na esquerda e o video da gravacao em cima da onda
+    CheckBox camera; MediaElement video; Border previa; const int PL = 472, PA = 266; readonly int[] previaBuf = new int[PL * PA]; readonly WriteableBitmap previaImg = new WriteableBitmap(PL, PA, 96, 96, PixelFormats.Bgr32, null);
+    int videoPeca; double previaHora, videoEm; bool videoAnda; DateTime videoAcerto;
+    void VerCamera(int f)
+    {
+        int e = Camera.Estado; bool liga = Camera.Ligada; if (camera.IsChecked != liga) camera.IsChecked = liga; camera.IsEnabled = f == 0; Ver(previa, liga); Ver(Achar<Image>("previaImagem"), e == 2);
+        if (e != 2) { previaHora = 0; return; }
+        double h = Camera.Previa(previaBuf, PL, PA, previaHora); if (h == previaHora) return; previaHora = h; previaImg.WritePixels(new Int32Rect(0, 0, PL, PA), previaBuf, PL * 4, 0);
+    }
+    void AbrirVideo(Item i)
+    {
+        bool tem = i != null && i.TemVideo; videoAnda = false; videoEm = -1; if (video.Source != null) { video.Close(); video.Source = null; }
+        Achar<RowDefinition>("linhaVideo").Height = tem ? new GridLength(1.4, GridUnitType.Star) : new GridLength(0); Ver(Achar<Border>("lugarVideo"), tem); Ver(Achar<Button>("salvarVideo"), tem); Ver(video, tem); Ver(Achar<TextBlock>("videoTexto"), false);
+        if (tem) { vL = 1280; vA = 720; video.Source = new Uri(i.Video); video.Pause(); MostrarImagem(); Enquadrar(); } else if (abaVideo) Aba(false);
+        Ver(Achar<FrameworkElement>("abas"), tem); Ver(Achar<FrameworkElement>("painelTitulo"), !tem);
+    }
+    // Ajustes da imagem: a tela mostra na hora, com a placa de video; o arquivo so e refeito ao salvar
+    bool abaVideo; double vL = 1280, vA = 720; readonly Slider[] mV = new Slider[Imagem.QTD]; CheckBox espelhar; FrameworkElement quadro; Tinte tinte; Point puxaDe; bool puxando;
+    void PrepararImagem()
+    {
+        quadro = Achar<FrameworkElement>("quadro"); espelhar = Achar<CheckBox>("espelhar"); var lugar = Achar<Border>("lugarVideo"); lugar.SizeChanged += delegate { Enquadrar(); };
+        video.MediaOpened += delegate { if (video.NaturalVideoWidth > 0) { vL = video.NaturalVideoWidth; vA = video.NaturalVideoHeight; Enquadrar(); } };
+        for (int k = 0; k < Imagem.QTD; k++) { mV[k] = Achar<Slider>("mV" + k); mV[k].ValueChanged += delegate { MudouImagem(); }; mV[k].Loaded += PrepararRegua; Explicar("iV" + k, Imagem.Nomes[k], Imagem.Explica[k]); Digitar(mV[k], "nV" + k); Mesa.Ligar(mV[k], Imagem.Padrao[k]); }
+        espelhar.Checked += delegate { MudouImagem(); }; espelhar.Unchecked += delegate { MudouImagem(); };
+        var m = new ContextMenu { Style = (Style)raiz.FindResource("Menu") }; for (int k = 0; k < Imagem.Formatos.Length; k++) { int q = k; Menu(m, Imagem.Formatos[k], delegate { var i = Atual; if (i == null) return; i.Imagem.Formato = q; MostrarImagem(); MudouImagem(); }); }
+        Achar<Button>("formato").Click += delegate { m.PlacementTarget = Achar<Button>("formato"); m.Placement = PlacementMode.Bottom; AbrirMenu(m); };
+        Achar<Button>("abaSom").Click += delegate { Aba(false); }; Achar<Button>("abaVideo").Click += delegate { Aba(true); };
+        // arrastar o video move o enquadramento; a rodinha aproxima. So com os ajustes de video abertos
+        lugar.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { if (!Editando) return; puxaDe = e.GetPosition(lugar); puxando = lugar.CaptureMouse(); e.Handled = true; };
+        lugar.MouseMove += delegate(object o, MouseEventArgs e)
+        {
+            var i = Atual; lugar.Cursor = Editando ? Cursors.SizeAll : null; lugar.ToolTip = Editando && !puxando ? "Arraste para enquadrar. A rodinha do mouse aproxima." : null; if (!puxando || i == null || quadro.ActualWidth < 1) return; var p = e.GetPosition(lugar); var r = i.Imagem.Recorte(vL, vA); double s = r.Width / quadro.ActualWidth, fx = (vL - r.Width) / 2, fy = (vA - r.Height) / 2;
+            double dx = (p.X - puxaDe.X) * s * (i.Imagem.Espelho ? 1 : -1), dy = (p.Y - puxaDe.Y) * s; if (fx > 1 && Math.Abs(dx / fx * 100) >= 1) { mV[Imagem.LADOS].Value += Math.Round(dx / fx * 100); puxaDe.X = p.X; } if (fy > 1 && Math.Abs(dy / fy * 100) >= 1) { mV[Imagem.ALTURA].Value += Math.Round(dy / fy * 100); puxaDe.Y = p.Y; }
+        };
+        lugar.MouseLeftButtonUp += delegate { if (puxando) lugar.ReleaseMouseCapture(); }; lugar.LostMouseCapture += delegate { puxando = false; };
+        lugar.MouseWheel += delegate(object o, MouseWheelEventArgs e) { if (!Editando) return; mV[Imagem.ZOOM].Value += e.Delta > 0 ? 5 : -5; e.Handled = true; };
+    }
+    bool Editando { get { return abaVideo && painel.IsVisible && video.IsVisible; } }
+    void Aba(bool v)
+    {
+        abaVideo = v; Ver(Achar<FrameworkElement>("ajustesSom"), !v); Ver(Achar<FrameworkElement>("ajustesVideo"), v); Achar<FrameworkElement>("abaSomMarca").Opacity = v ? 0 : 1; Achar<FrameworkElement>("abaVideoMarca").Opacity = v ? 1 : 0;
+        Achar<Button>("abaSom").Foreground = v ? Pincel.Fraco : Pincel.Texto; Achar<Button>("abaVideo").Foreground = v ? Pincel.Texto : Pincel.Fraco; AutomationProperties.SetItemStatus(Achar<Button>("abaVideo"), v ? "Aberto" : ""); AutomationProperties.SetItemStatus(Achar<Button>("abaSom"), v ? "" : "Aberto"); Achar<ScrollViewer>("rolagem").ScrollToTop();
+    }
+    void MostrarImagem()
+    {
+        var i = Atual; if (i == null) return; bool antes = carregando; carregando = true; for (int k = 0; k < Imagem.QTD; k++) mV[k].Value = i.Imagem.V[k]; espelhar.IsChecked = i.Imagem.Espelho; carregando = antes; NumerosImagem(i);
+    }
+    void NumerosImagem(Item i)
+    {
+        for (int k = 0; k < Imagem.QTD; k++) { int v = i.Imagem.V[k]; Achar<TextBlock>("nV" + k).Text = (k != Imagem.ZOOM && v > 0 ? "+" : v < 0 ? "−" : "") + Math.Abs(v) + (k == Imagem.ATRASO ? " ms" : "%"); }
+        Achar<TextBlock>("formatoTexto").Text = Imagem.Formatos[i.Imagem.Formato]; var r = i.Imagem.Recorte(vL, vA); mV[Imagem.LADOS].IsEnabled = vL - r.Width > 1; mV[Imagem.ALTURA].IsEnabled = vA - r.Height > 1;
+    }
+    void MudouImagem()
+    {
+        var i = Atual; if (carregando || i == null) return; for (int k = 0; k < Imagem.QTD; k++) i.Imagem.V[k] = (int)Math.Round(mV[k].Value); i.Imagem.Espelho = espelhar.IsChecked == true;
+        if (recado.IsVisible && pendente == null) FecharRecado(); NumerosImagem(i); Enquadrar(); sujo = i; sujoDesde = DateTime.Now;
+    }
+    void Enquadrar()
+    {
+        var i = Atual; var lugar = Achar<Border>("lugarVideo"); if (i == null || !i.TemVideo || lugar.ActualWidth < 10 || lugar.ActualHeight < 10) return; var m = i.Imagem; double p = m.Proporcao(vL, vA), w = Math.Min(lugar.ActualWidth, lugar.ActualHeight * p), h = w / p; var r = m.Recorte(vL, vA); double s = w / r.Width;
+        quadro.Width = w; quadro.Height = h; video.Width = vL * s; video.Height = vA * s; Canvas.SetLeft(video, -r.X * s); Canvas.SetTop(video, -r.Y * s); quadro.RenderTransform = m.Espelho ? new ScaleTransform(-1, 1) : Transform.Identity;
+        if (!m.MudaCor) { video.Effect = null; return; }
+        try { if (tinte == null) tinte = Tinte.Novo(); tinte.Por(m); if (video.Effect != tinte) video.Effect = tinte; } catch (Exception) { } // sem a previa das cores, o arquivo salvo sai certo do mesmo jeito
+    }
+    void RestaurarImagem()
+    {
+        var i = Atual; if (i == null) return; ConfirmarExclusao(); var era = i.Imagem; i.Imagem = new Imagem(); MostrarImagem(); MudouImagem(); Recado("Ajustes do vídeo restaurados.", "Desfazer", delegate { if (Atual != i) return; i.Imagem = era; MostrarImagem(); MudouImagem(); });
+    }
+
+    // O som manda; o video corre atras dele e so e acertado quando se afasta
+    void AcompanharVideo(DateTime ja)
+    {
+        var i = Atual; if (i == null || video.Source == null || !video.IsVisible) return; double alvo = Math.Max(0, i.Cortes.Original(onda.Pos) / 48000.0 - (i.Atraso + i.Imagem.V[Imagem.ATRASO]) / 1000.0); int peca = i.Cortes.Peca(onda.Pos);
+        if (tocando)
+        {
+            double longe = Math.Abs(video.Position.TotalSeconds - alvo), passou = (ja - videoAcerto).TotalSeconds;
+            if (videoAnda && peca != videoPeca) { videoPeca = peca; video.Position = TimeSpan.FromSeconds(alvo + 0.05); videoAcerto = ja; return; } // passou por uma emenda
+            videoPeca = peca; if (!videoAnda) { video.Position = TimeSpan.FromSeconds(alvo); video.Play(); videoAnda = true; videoAcerto = ja; }
+            else if (longe > 0.12 && passou > 2 || longe > 0.8 && passou > 0.5) { video.Position = TimeSpan.FromSeconds(alvo + 0.05); videoAcerto = ja; }
+            return;
+        }
+        if (videoAnda) { video.Pause(); videoAnda = false; videoEm = -1; }
+        if (Math.Abs(alvo - videoEm) > 0.02) { video.Position = TimeSpan.FromSeconds(alvo); videoEm = alvo; }
+    }
+
+    // O video final: a imagem da webcam com o som do jeito que esta ajustado
+    void SalvarVideo()
+    {
+        var i = Atual; if (i == null || !i.TemVideo || ocupado || EscutarMic.fase != 0) return;
+        var efeitos = (int[])i.Efeitos.Clone(); int afina = i.Afina, tom = i.Tom, vz = i.Voz, mu = i.Musica, ec = i.Eco, somAt = i.Atraso, at = i.Atraso + i.Imagem.V[Imagem.ATRASO]; var cortes = i.Cortes; var imagem = i.Imagem.Copia(); bool refaz = imagem.Muda; double dura = video.NaturalDuration.HasTimeSpan ? video.NaturalDuration.TimeSpan.TotalSeconds : i.Cortes.Original(i.Cortes.Dur) / 48000.0; string feito = Path.ChangeExtension(temporario, ".mp4"), meio = Path.Combine(i.Pasta, "video-salvando.mp4"), para = i.LivreVideo(), de = i.Video; var texto = Achar<TextBlock>("salvarVideoTexto");
+        ocupado = true; Interlocked.Increment(ref EscutarMic.Salvando); texto.Text = "Salvando…"; int visto = 0;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string e = null;
+            try
+            {
+                Mistura.Fazer(i.Pasta, temporario, vz / 100.0, mu / 100.0, ec / 100.0, somAt, efeitos, afina, tom, cortes);
+                Action<double> anda = delegate(double p) { int q = (int)p; if (q <= visto || q > 99) return; visto = q; Dispatcher.BeginInvoke((Action)delegate { if (ocupado) texto.Text = "Salvando " + q + "%"; }); };
+                if (refaz) Revelar.Fazer(de, feito, imagem, dura, delegate(double p) { anda(p * 0.7); });
+                Camera.Juntar(refaz ? feito : de, temporario, meio, at, delegate(double p) { anda(refaz ? 70 + p * 0.3 : p); }, cortes);
+                File.Move(meio, para);
+            }
+            catch (Exception x) { e = x.HResult == unchecked((int)0x80070070) ? "O disco está cheio. Libere espaço e salve de novo." : "Não deu para salvar o vídeo. Tente de novo."; try { File.Delete(meio); } catch (Exception) { } }
+            try { File.Delete(temporario); File.Delete(feito); } catch (Exception) { }
+            Interlocked.Decrement(ref EscutarMic.Salvando);
+            Dispatcher.BeginInvoke((Action)delegate { ocupado = false; Botoes(); texto.Text = "Salvar vídeo"; if (e != null) { EscutarMic.falha = e; return; } Recado("Vídeo salvo.", "Mostrar", delegate { Explorador(para); }); });
+        });
+    }
+
     // Fechar a janela para a gravacao (salvando) e solta o microfone
     protected override void OnClosing(CancelEventArgs e)
     {
         GuardarPosicao(); relogio.Stop(); Pausar(); GuardarAjustes(); ConfirmarExclusao();
         if (EscutarMic.fase == 1 || EscutarMic.fase == 2) EscutarMic.Pedir(2);
-        EscutarMic.Pedir(4);
+        EscutarMic.Pedir(4); AbrirVideo(null); Camera.Desligar();
         try { File.Delete(temporario); } catch (Exception) { }
         base.OnClosing(e);
     }
@@ -973,7 +1255,7 @@ public class Janela : Window
         int f = EscutarMic.fase; bool ligado = EscutarMic.Ligado; var ja = DateTime.Now;
         if (f != 0 && faseAntes == 0)
         {
-            Pausar(); FecharEditor(); viva.Comecar(); palcoTempo.Text = "0:00"; musicaEm = vozEm = micEm = ja; estourouEm = DateTime.MinValue;
+            Pausar(); FecharEditor(); ModoCorte(false); viva.Comecar(); palcoTempo.Text = "0:00"; musicaEm = vozEm = micEm = ja; estourouEm = DateTime.MinValue;
             Gravando(true); Surgir(palco);
         }
         if (f == 0 && faseAntes != 0)
@@ -982,7 +1264,7 @@ public class Janela : Window
             string antes = itens.Count > 0 ? itens[0].Pasta : ""; Listar();
             if (itens.Count > 0 && itens[0].Pasta != antes) { lista.SelectedIndex = 0; lista.ScrollIntoView(itens[0]); if (EscutarMic.falha == null) Recado("Gravação salva. Aperte play para ouvir.", null, null); }
         }
-        faseAntes = f;
+        faseAntes = f; VerCamera(f);
         if (f != 0) { Palco(f, ja); return; }
 
         if (ouvir.IsChecked != ligado) ouvir.IsChecked = ligado; Ver(Achar<FrameworkElement>("ouvirMais"), ligado);
@@ -992,17 +1274,20 @@ public class Janela : Window
             string dt = !quer ? "Microfone livre para ligações e jogos." : EscutarMic.micTrancado || abrindo ? "Só o Karaokê usa o microfone. Ligações e jogos não ouvem você." : "Não deu para reservar o microfone. Desligue e ligue de novo.";
             if (delayTexto.Text != dt) { delayTexto.Text = dt; delayTexto.Foreground = quer ? Pincel.Aviso : Pincel.Fraco; }
         }
+        if (Camera.Falha != null) { EscutarMic.falha = Camera.Falha; Camera.Falha = null; }
         string falha = EscutarMic.falha; if (falha != falhaVista) { falhaVista = falha; if (falha != null) erroTexto.Text = falha; Ver(erro, falha != null); }
 
         if (tocando) { if (toque.Erro != null) { EscutarMic.falha = "A saída de som não abriu. Confira o fone ou a TV e tente de novo."; Pausar(); } else if (toque.Acabou) Pausar(); }
         if (!afinando && ja > afinarEm) Reafinar();
+        if (!medindo && ja > medirEm) Remedir(); onda.Andar();
         if (som != null)
         {
             onda.Pos = ja < buscadoAte ? buscado : tocando ? Math.Max(0, som.Posicao - Toque.NA_FILA) : som.Posicao;
             string t = Onda.Tempo(Math.Min(onda.Pos, Atual != null ? Atual.Quadros : onda.Pos)); if (agora.Text != t) agora.Text = t;
         }
+        AcompanharVideo(ja); Achar<Button>("salvarVideo").IsEnabled = !ocupado && som != null;
         string ic = tocando ? PAUSA : PLAY; if ((string)tocar.Content != ic) { tocar.Content = ic; AutomationProperties.SetName(tocar, tocando ? "Pausar" : "Tocar"); }
-        salvar.IsEnabled = !ocupado && Atual != null;
+        salvar.IsEnabled = !ocupado && Atual != null; Achar<Button>("porCima").IsEnabled = Achar<Button>("cortar").IsEnabled = som != null; Ver(Achar<Button>("cortar"), !editor.IsVisible && (!painel.IsVisible || Achar<Border>("lugarOnda").ActualWidth >= 740)); Ver(Achar<Button>("porCima"), !editor.IsVisible && (!painel.IsVisible || Achar<Border>("lugarOnda").ActualWidth >= 640)); // sem espaco, fica so no menu
         if (ja - sujoDesde > TimeSpan.FromSeconds(0.6) && sujoDesde != DateTime.MaxValue) GuardarAjustes();
         if ((recado.IsVisible || pendente != null) && ja > recadoAte && !recado.IsMouseOver) { FecharRecado(); ConfirmarExclusao(); }
     }
@@ -1021,8 +1306,9 @@ public class Janela : Window
         if (EscutarMic.MicVivo) micEm = ja; if (nm > 100) musicaEm = ja; if (nv > 130) vozEm = ja; if (nv > 32100) estourouEm = ja;
         string a = ""; bool grave = false;
         if (ja - micEm > TimeSpan.FromSeconds(0.9)) { a = "O microfone caiu. Reconecte o cabo USB: a música segue gravando e sua voz volta sozinha."; grave = true; }
+        else if (Camera.Falha != null) { a = "A câmera parou. A música e sua voz seguem gravando."; grave = true; }
         else if (ja - estourouEm < TimeSpan.FromSeconds(3)) a = "Sua voz está estourando. Afaste-se um pouco do microfone.";
-        else if (ja - musicaEm > TimeSpan.FromSeconds(4)) a = "Pode soltar a música. Ainda não ouvi nada do PC.";
+        else if (!EscutarMic.PorCima && ja - musicaEm > TimeSpan.FromSeconds(4)) a = "Pode soltar a música. Ainda não ouvi nada do PC.";
         else if (ja - vozEm > TimeSpan.FromSeconds(12)) a = "Não estou ouvindo sua voz. O microfone está ligado?";
         if (palcoAvisoTexto.Text != a) { palcoAvisoTexto.Text = a; palcoAviso.Background = a == "" ? Brushes.Transparent : grave ? Pincel.De(138, 34, 50) : Pincel.De(56, 56, 56); }
     }
@@ -1048,19 +1334,19 @@ public class Janela : Window
     // Carrega a gravacao escolhida e desenha a onda
     void Abrir()
     {
-        var i = Atual; Pausar(); GuardarAjustes(); FecharEditor(); som = null; tocarAoAbrir = false; buscadoAte = DateTime.MinValue; agora.Text = "0:00"; onda.Limpar("Abrindo…");
+        var i = Atual; if (digitando != null) digitando(false); Pausar(); GuardarAjustes(); FecharEditor(); ModoCorte(false); voltas.Clear(); AbrirVideo(i); som = null; tocarAoAbrir = false; buscadoAte = DateTime.MinValue; agora.Text = "0:00"; onda.Limpar("Abrindo…");
         if (i == null) return;
         carregando = true; mVoz.Value = i.Voz; mMusica.Value = i.Musica; mEco.Value = i.Eco; mAtraso.Value = i.Atraso; for (int k = 0; k < Estudio.QTD; k++) mE[k].Value = i.Efeitos[k]; mAfina.Value = i.Afina; carregando = false;
         Numeros(); VerTom(); Cabecalho(); onda.Volumes(i.Voz / 100.0, i.Musica / 100.0); Achar<TextBlock>("fim").Text = " / " + Onda.Tempo(i.Quadros);
         ThreadPool.QueueUserWorkItem(delegate
         {
             Mistura nova = null; bool ruim = false;
-            try { nova = new Mistura(i.Pasta); ruim = nova.Total == 0; if (!ruim && i.Afina > 0) nova.Afinar(i.Afina, i.Tom); } catch (Exception) { ruim = true; }
+            try { nova = new Mistura(i.Pasta, i.Cortes); ruim = nova.Total == 0; if (!ruim && (i.Afina > 0 || i.Efeitos[Estudio.RUIDO] > 0)) nova.Preparar(i.Afina, i.Tom, i.Efeitos[Estudio.RUIDO]); } catch (Exception) { ruim = true; }
             Dispatcher.BeginInvoke((Action)delegate
             {
                 if (Atual != i || som != null) return;
                 if (ruim) { onda.Limpar("Esta gravação está vazia ou com defeito."); return; }
-                som = nova; Aplicar(i, som); if (avancado && painel.IsVisible) VerTom(); onda.Mostrar(som.PicosVoz, som.PicosMusica, som.Total); 
+                som = nova; Aplicar(i, som); if (avancado && painel.IsVisible) VerTom(); onda.Mostrar(som.PicosVoz, som.PicosMusica, som.Total); medirEm = DateTime.Now.AddMilliseconds(420);
                 if (tocarAoAbrir) { tocarAoAbrir = false; Tocar(); }
             });
             if (EscutarMic.fase == 0) GC.Collect(); // as gravacoes antigas ocupam muita memoria
@@ -1076,7 +1362,7 @@ public class Janela : Window
     void Botoes()
     {
         var i = Atual; if (i == null) return; i.Resumir(); if (!editor.IsVisible) InfoNormal();
-        bool pronto = i.Mp3 != null && !i.Mp3Velho; Achar<TextBlock>("salvarTexto").Text = i.Mp3 == null ? "Salvar MP3" : pronto ? "Mostrar MP3" : "Salvar outro MP3"; Ver(Achar<Button>("salvarMais"), i.Mp3Velho);
+        if (!ocupado) Achar<TextBlock>("salvarTexto").Text = "Salvar MP3"; AutomationProperties.SetItemStatus(salvar, ocupado ? "Salvando" : i.Mp3 == null ? "Sem MP3" : i.Mp3Velho ? "MP3 antigo" : "MP3 salvo"); Ver(Achar<Button>("salvarMais"), i.Mp3Velho);
     }
 
     static void Aplicar(Item i, Mistura m) { m.Voz = i.Voz / 100f; m.Musica = i.Musica / 100f; m.Eco = i.Eco / 100f; m.Atraso = i.Atraso; m.Efeitos = (int[])i.Efeitos.Clone(); }
@@ -1108,8 +1394,19 @@ public class Janela : Window
     void MudarTom(int t) { var i = Atual; if (i == null || i.Tom == t) return; i.Tom = t; VerTom(); MudouAjuste(); }
     void Reafinar()
     {
-        var i = Atual; var x = som; afinarEm = DateTime.MaxValue; if (i == null || x == null) return; int f = i.Afina, t = i.Tom; afinando = true;
-        ThreadPool.QueueUserWorkItem(delegate { try { x.Afinar(f, t); } catch (Exception) { } afinando = false; });
+        var i = Atual; var x = som; afinarEm = DateTime.MaxValue; if (i == null || x == null) return; int f = i.Afina, t = i.Tom, r = i.Efeitos[Estudio.RUIDO]; afinando = true;
+        ThreadPool.QueueUserWorkItem(delegate { try { x.Preparar(f, t, r); } catch (Exception) { } afinando = false; medirEm = DateTime.MinValue; });
+    }
+    // As barras mostram o som ja com os efeitos
+    DateTime medirEm = DateTime.MaxValue; bool medindo;
+    void Remedir()
+    {
+        var x = som; medirEm = DateTime.MaxValue; if (x == null) return; medindo = true;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            float[] a = null, b = null; try { x.Medir(out a, out b); } catch (Exception) { }
+            Dispatcher.BeginInvoke((Action)delegate { medindo = false; if (som == x && a != null) onda.Trocar(a, b); });
+        });
     }
     void Efeitos(int[] v) { for (int k = 0; k < Estudio.QTD; k++) mE[k].Value = v[k]; }
     void Numeros()
@@ -1121,9 +1418,9 @@ public class Janela : Window
     void MudouAjuste()
     {
         var i = Atual; if (carregando || i == null) return;
-        i.Voz = (int)Math.Round(mVoz.Value); i.Musica = (int)Math.Round(mMusica.Value); i.Eco = (int)Math.Round(mEco.Value); i.Atraso = (int)Math.Round(mAtraso.Value); for (int k = 0; k < Estudio.QTD; k++) i.Efeitos[k] = (int)Math.Round(mE[k].Value); int af = (int)Math.Round(mAfina.Value); if (af != i.Afina || i.Tom != tomFeito) { i.Afina = af; tomFeito = i.Tom; afinarEm = DateTime.Now.AddMilliseconds(120); }
+        int ruidoAntes = i.Efeitos[Estudio.RUIDO]; i.Voz = (int)Math.Round(mVoz.Value); i.Musica = (int)Math.Round(mMusica.Value); i.Eco = (int)Math.Round(mEco.Value); i.Atraso = (int)Math.Round(mAtraso.Value); for (int k = 0; k < Estudio.QTD; k++) i.Efeitos[k] = (int)Math.Round(mE[k].Value); int af = (int)Math.Round(mAfina.Value); if (af != i.Afina || i.Tom != tomFeito || i.Efeitos[Estudio.RUIDO] != ruidoAntes) { i.Afina = af; tomFeito = i.Tom; afinarEm = DateTime.Now.AddMilliseconds(120); }
         if (recado.IsVisible && pendente == null) FecharRecado();
-        Numeros(); onda.Volumes(i.Voz / 100.0, i.Musica / 100.0); if (som != null) Aplicar(i, som); Botoes(); sujo = i; sujoDesde = DateTime.Now;
+        Numeros(); onda.Volumes(i.Voz / 100.0, i.Musica / 100.0); if (som != null) { Aplicar(i, som); if (medirEm == DateTime.MaxValue) medirEm = DateTime.Now.AddMilliseconds(60); } Botoes(); sujo = i; sujoDesde = DateTime.Now;
     }
     int tomFeito = -1; Item sujo; void GuardarAjustes() { sujoDesde = DateTime.MaxValue; if (sujo != null) { sujo.Guardar(); sujo = null; } }
 
@@ -1142,17 +1439,59 @@ public class Janela : Window
         som.Pular(q, tocando); buscado = q; buscadoAte = DateTime.Now.AddMilliseconds(tocando ? 180 : 0); onda.Pos = q;
     }
 
+    // Toca esta gravacao no fone, do jeito que esta ajustada, e grava uma nova com ela no lugar da musica
+    void CantarPorCima()
+    {
+        var i = Atual; if (i == null || som == null || EscutarMic.fase != 0) return;
+        Pausar(); GuardarAjustes(); FecharEditor(); EscutarMic.falha = null;
+        string pasta = i.Pasta; var efeitos = (int[])i.Efeitos.Clone(); int vz = i.Voz, mu = i.Musica, ec = i.Eco, at = i.Atraso, afina = i.Afina, tom = i.Tom; var cortes = i.Cortes;
+        EscutarMic.CantarPorCima(delegate { return Mistura.Inteira(pasta, vz / 100.0, mu / 100.0, ec / 100.0, at, efeitos, afina, tom, cortes); });
+    }
+
+    // Cortar: marca um pedaco na onda e tira, ou fica so com ele. So anota o corte; os arquivos da gravacao nao mudam
+    readonly Stack<Cortes> voltas = new Stack<Cortes>();
+    void ModoCorte(bool sim)
+    {
+        if (sim && (som == null || EscutarMic.fase != 0) || sim == onda.Corta && sim == Achar<FrameworkElement>("corte").IsVisible) return;
+        if (sim) { FecharEditor(); Painel(false); } onda.Corta = sim; Ver(Achar<FrameworkElement>("corte"), sim); Achar<Button>("cortar").Background = sim ? Pincel.De(56, 56, 56) : Brushes.Transparent; if (sim) { VerCorte(); Surgir(Achar<FrameworkElement>("corte")); if (!EscutarMic.Teste) onda.Focus(); }
+    }
+    void VerCorte()
+    {
+        var i = Atual; if (i == null || !onda.Corta) return; bool tem = onda.Marcado, tudo = tem && onda.MarcaAte - onda.MarcaDe > i.Cortes.Dur - 4800;
+        string t = tem ? Onda.Fino(onda.MarcaDe) + " até " + Onda.Fino(onda.MarcaAte) : "Arraste na onda para marcar um pedaço"; var x = Achar<TextBlock>("corteTexto"); if (x.Text != t) x.Text = t;
+        Achar<Button>("corteTirar").IsEnabled = Achar<Button>("corteManter").IsEnabled = tem && !tudo; Ver(Achar<Button>("corteVoltar"), i.Cortes.Tem);
+    }
+    void Cortar(bool manter)
+    {
+        var i = Atual; if (i == null || som == null || !onda.Corta || !onda.Marcado) return; int a = onda.MarcaDe, b = onda.MarcaAte; var era = i.Cortes; var novo = manter ? era.Manter(a, b) : era.Tirar(a, b);
+        if (novo.Dur < 4800) { Recado(manter ? "Esse pedaço é curto demais." : "Não sobraria nada da gravação.", null, null); return; }
+        ConfirmarExclusao(); voltas.Push(era); var resto = new Cortes(era.Dur); resto = manter ? resto.Manter(a, b) : resto.Tirar(a, b); // as barras ja na tela, sem o pedaco
+        PorCortes(i, novo, resto.Barras(onda.BarrasVoz, Mistura.BLOCO), resto.Barras(onda.BarrasMusica, Mistura.BLOCO), manter ? 0 : Math.Max(0, a - 96000)); // 2 s antes da emenda: o play ja mostra como ficou
+        Recado(manter ? "Ficou só o pedaço marcado." : "Pedaço cortado.", "Desfazer", VoltarCorte);
+    }
+    void VoltarCorte() { var i = Atual; if (i == null || som == null || voltas.Count == 0) return; FecharRecado(); PorCortes(i, voltas.Pop(), null, null, 0); }
+    void SemCortes()
+    {
+        var i = Atual; if (i == null || som == null || !i.Cortes.Tem) return; ConfirmarExclusao(); voltas.Push(i.Cortes); PorCortes(i, i.Cortes.Inteiro(), null, null, 0); Recado("Gravação inteira de volta.", "Desfazer", VoltarCorte);
+    }
+    void PorCortes(Item i, Cortes c, float[] v, float[] m, int ir)
+    {
+        Pausar(); i.Cortes = c; som.Cortes = c; som.Pular(ir, false); buscadoAte = DateTime.MinValue; var pv = som.PicosVoz; var pm = som.PicosMusica;
+        onda.Recortar(v != null && v.Length == pv.Length ? v : pv, m != null && m.Length == pm.Length ? m : pm, som.Total); onda.Pos = ir; videoEm = -1;
+        Achar<TextBlock>("fim").Text = " / " + Onda.Tempo(i.Quadros); medirEm = DateTime.Now.AddMilliseconds(60); VerCorte(); Botoes(); i.Guardar();
+    }
+
     void Salvar() { Salvar(false); }
     void Salvar(bool troca)
     {
         var i = Atual; if (i == null || ocupado || EscutarMic.fase != 0) return;
-        i.Conferir(); if (i.Mp3 != null && !i.Mp3Velho) { MostrarMp3(); return; }
-        var efeitos = (int[])i.Efeitos.Clone(); int afina = i.Afina, tom = i.Tom; string com = i.Ajustes, para = troca && i.Mp3 != null ? i.Mp3 : i.Livre(); int vz = i.Voz, mu = i.Musica, ec = i.Eco, at = i.Atraso; Ver(Achar<Button>("salvarMais"), false);
-        ocupado = true; Interlocked.Increment(ref EscutarMic.Salvando); Achar<TextBlock>("salvarTexto").Text = "Salvando…";
+        i.Conferir(); if (i.Mp3 != null && !i.Mp3Velho) { Botoes(); Recado("Este MP3 já está salvo.", "Mostrar", MostrarMp3); return; }
+        var efeitos = (int[])i.Efeitos.Clone(); int afina = i.Afina, tom = i.Tom; string com = i.Ajustes, para = troca && i.Mp3 != null ? i.Mp3 : i.Livre(); int vz = i.Voz, mu = i.Musica, ec = i.Eco, at = i.Atraso; var cortes = i.Cortes; Ver(Achar<Button>("salvarMais"), false);
+        ocupado = true; Interlocked.Increment(ref EscutarMic.Salvando); Achar<TextBlock>("salvarTexto").Text = "Salvando…"; AutomationProperties.SetItemStatus(salvar, "Salvando");
         ThreadPool.QueueUserWorkItem(delegate
         {
             string e = null;
-            try { Mistura.Fazer(i.Pasta, temporario, vz / 100.0, mu / 100.0, ec / 100.0, at, efeitos, afina, tom); Mistura.ParaMp3(temporario, para); }
+            try { Mistura.Fazer(i.Pasta, temporario, vz / 100.0, mu / 100.0, ec / 100.0, at, efeitos, afina, tom, cortes); Mistura.ParaMp3(temporario, para); }
             catch (Exception x) { e = x.HResult == unchecked((int)0x80070070) ? "O disco está cheio. Libere espaço e salve de novo." : "Não deu para salvar o MP3. Se ele estiver aberto em outro programa, feche e tente de novo."; }
             try { File.Delete(temporario); } catch (Exception) { }
             Interlocked.Decrement(ref EscutarMic.Salvando);
@@ -1194,6 +1533,7 @@ public class Janela : Window
         Dispatcher.BeginInvoke(DispatcherPriority.Input, (Action)delegate { if (!EscutarMic.Teste) editor.Focus(); editor.SelectAll(); });
     }
     void FecharEditor() { if (!editor.IsVisible && editor.Visibility != Visibility.Visible) return; Ver(editor, false); Ver(nome, true); Achar<TextBlock>("renomearIcone").Text = ((char)0xE70F).ToString(); Cabecalho(); if (!EscutarMic.Teste) onda.Focus(); }
+    static void MoverPasta(string de, string para) { for (int k = 0; ; k++) try { Directory.Move(de, para); return; } catch (IOException) { if (k == 20) throw; Thread.Sleep(50); } } // o Windows demora um instante para soltar o video
     void ErroNome(string t) { var x = Achar<TextBlock>("info"); x.Text = t; x.Foreground = Pincel.Aviso; }
     void Nomear()
     {
@@ -1205,8 +1545,8 @@ public class Janela : Window
         if (Directory.Exists(para) && !soLetras) { ErroNome("Já existe uma gravação com esse nome. Que tal “" + n + " 2”?"); return; }
         try
         {
-            GuardarAjustes(); string baseAntes = i.Base;
-            if (soLetras) { string meio = i.Pasta + " ~"; Directory.Move(i.Pasta, meio); Directory.Move(meio, para); } else Directory.Move(i.Pasta, para);
+            GuardarAjustes(); string baseAntes = i.Base; AbrirVideo(null); // o video aberto prenderia a pasta
+            if (soLetras) { string meio = i.Pasta + " ~"; MoverPasta(i.Pasta, meio); Directory.Move(meio, para); } else MoverPasta(i.Pasta, para);
             i.Pasta = para; i.Nome = n; i.SemNome = false;
             foreach (var v in i.Mp3s) // o nome novo vale para todos; o numero da versao fica
             {
@@ -1214,9 +1554,10 @@ public class Janela : Window
                 var r = System.Text.RegularExpressions.Regex.Match(arq, @"^(.*?)( \(\d+\))?$"); bool nosso = i.Mp3s.Count == 1 || r.Groups[1].Value.Equals(baseAntes, StringComparison.OrdinalIgnoreCase) || arq.Equals(baseAntes, StringComparison.OrdinalIgnoreCase); if (!nosso) continue;
                 string novo = Path.Combine(para, n + (arq.Equals(baseAntes, StringComparison.OrdinalIgnoreCase) ? "" : r.Groups[2].Value) + ".mp3"); try { if (!de.Equals(novo, StringComparison.OrdinalIgnoreCase)) { File.Move(de, novo); v.Arq = novo; } } catch (IOException) { }
             }
+            foreach (string v4 in Directory.GetFiles(para, "*.mp4")) { string a4 = Path.GetFileNameWithoutExtension(v4); if (baseAntes != "" && a4.StartsWith(baseAntes, StringComparison.OrdinalIgnoreCase) && Path.GetFileName(v4) != Camera.PRONTO) try { File.Move(v4, Path.Combine(para, n + a4.Substring(baseAntes.Length) + ".mp4")); } catch (IOException) { } }
             i.Guardar();
-            i.Resumir(); FecharEditor();
+            i.Resumir(); FecharEditor(); AbrirVideo(i);
         }
-        catch (Exception) { ErroNome("Esse nome não deu certo. Tente outro, ou feche programas que estejam usando a gravação."); }
+        catch (Exception) { AbrirVideo(i); ErroNome("Esse nome não deu certo. Tente outro, ou feche programas que estejam usando a gravação."); }
     }
 }

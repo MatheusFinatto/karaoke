@@ -21,6 +21,7 @@ function ElN($nm){ $w.FindFirst('Descendants',(New-Object Windows.Automation.Pro
 function Clica($e){ if(-not $e){ "  (nao achei o botao)"; return }; $pt=$null; if($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$pt)){ $pt.Invoke() } elseif($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$pt)){ $pt.Toggle() } else { "  (sem clique)" } }
 function Valor($id,$v){ (El $id).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue($v) }
 function Txt($id){ $e=El $id; if($e){$e.Current.Name}else{'(oculto)'} }
+function EstadoMp3 { (El 'salvar').Current.ItemStatus }
 function Itens { @($w.FindAll('Descendants',(New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::ListItem))) | ForEach-Object {$_.Current.Name}) }
 function Escolhe($nm){ $e=$w.FindAll('Descendants',(New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::ListItem))) | Where-Object {$_.Current.Name -eq $nm}; $e.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select() }
 function Tam($l,$a){ [void][F]::SetWindowPos($h,[IntPtr]::Zero,-9000,90,$l,$a,0x14); Start-Sleep -Milliseconds 700 }
