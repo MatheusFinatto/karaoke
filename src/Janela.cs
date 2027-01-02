@@ -149,7 +149,7 @@ public class Estudio
     public static readonly int[] Padrao = { 0, 0, 0, 0, 0, 0, 50, 0 }, Sugestao = { 45, 30, 35, 30, 15, 10, 45, 25 };
     public static readonly string[] Explica = {
         "Aproxima os trechos baixos dos altos, e a voz fica firme do começo ao fim. É o efeito mais usado em estúdio. Exagerado, deixa a voz sem emoção.",
-        "Abaixa o chiado e o som do quarto quando você para de cantar. Se cortar o fim das palavras, diminua.",
+        "Descobre o chiado desta gravação e tira só ele, até por baixo da voz. Nas pausas, fica quase em silêncio. Se a voz ficar abafada, diminua.",
         "Segura o chiado forte do S, do X e do CH, que incomoda no fone.",
         "Realça os agudos. A voz fica mais clara e parece mais perto. Se o S começar a incomodar, aumente Suavizar o S.",
         "Engrossa um pouco a voz, como os equipamentos antigos de estúdio. No máximo, ela fica levemente rasgada.",
@@ -157,21 +157,31 @@ public class Estudio
         "De um quarto pequeno a uma igreja. Só faz diferença se o Eco, nos ajustes básicos, estiver acima de zero.",
         "Abaixa a música um pouco enquanto você canta e devolve quando você para, para a voz não brigar com ela." };
 
+    // De 0 a 50% e um ajuste comum; dali em diante cresce rapido, e 100% e exagerado de proposito: quem limita e a pessoa. 1,0 = o maximo da primeira versao
+    static readonly double[] Folga = { 1.5, 0, 1, 2, 3, 1.5, 0, 2 };
+    public static double Forca(int qual, double a) { return a + Folga[qual] * a * a * a; }
+    public static double Molhado(double a) { return 0.9 * (a + a * a * a); } // volume do eco
+    static double Sala(double a) { double d = a - 0.5; return 0.82 + (d > 0 ? 0.2 * d + 0.44 * d * d * d : 0.3 * d + 2 * d * d * d); } // quanto o eco se repete
+    // Ajuste guardado na escala antiga -> o valor novo que da o mesmo som
+    static int Achar(double alvo, Func<double, double> f, int antigo) { double a = 0, b = 1; for (int k = 0; k < 30; k++) { double m = (a + b) / 2; if (f(m) < alvo) a = m; else b = m; } int n = (int)Math.Round(a * 100); return Math.Abs(n - antigo) <= 2 ? antigo : n; }
+    public static int Converter(int qual, int antigo) { double a = antigo / 100.0; return qual == ECO ? Achar(0.82 + (a - 0.5) * (a > 0.5 ? 0.2 : 0.3), Sala, antigo) : Achar(a, delegate(double x) { return Forca(qual, x); }, antigo); }
+    public static int ConverterEco(int antigo) { return Achar(0.9 * antigo / 100.0, Molhado, antigo); }
+
     const double T = 48000;
-    readonly double[] v = new double[QTD]; bool pronto; // valores suavizados, de 0 a 1
-    double envRuido, ganhoRuido = 1, passaS, envS, ganhoS = 1, baixoS, envC, redC, baixoB, envE, ganhoE = 1;
+    readonly double[] v = new double[QTD], alvos = new double[QTD]; int[] lido; bool pronto, parados; // valores suavizados, de 0 a 1
+    double passaS, envS, ganhoS = 1, baixoS, envC, redC, baixoB, envE, ganhoE = 1;
     readonly float[] anel = new float[4096];
     public float Esq, Dir; public double Musica, Eco; // resultado de cada amostra
 
     static double Coef(double ms) { return 1 - Math.Exp(-1000.0 / (ms * T)); }
-    static readonly double S20 = Coef(20), A1 = Coef(1), A3 = Coef(3), A8 = Coef(8), A40 = Coef(40), R60 = Coef(60), R120 = Coef(120), R180 = Coef(180), R400 = Coef(400);
+    static readonly double S20 = Coef(20), A1 = Coef(1), A3 = Coef(3), A8 = Coef(8), A40 = Coef(40), R60 = Coef(60), R120 = Coef(120), R400 = Coef(400);
     static readonly double F3 = 1 - Math.Exp(-2 * Math.PI * 2800 / T), F5 = 1 - Math.Exp(-2 * Math.PI * 5000 / T), F4 = 1 - Math.Exp(-2 * Math.PI * 4000 / T);
     static double Db(double x) { return 20 * Math.Log10(Math.Max(1e-7, x)); }
     static double Lin(double db) { return Math.Pow(10, db / 20); }
 
     public void Limpar()
     {
-        envRuido = passaS = envS = baixoS = envC = redC = baixoB = envE = 0; ganhoRuido = ganhoS = ganhoE = 1; Array.Clear(anel, 0, anel.Length);
+        passaS = envS = baixoS = envC = redC = baixoB = envE = 0; ganhoS = ganhoE = 1; Array.Clear(anel, 0, anel.Length);
     }
 
     static double Reducao(double db, double limiar, double razao) // joelho suave de 8 dB
@@ -182,14 +192,10 @@ public class Estudio
     // s: voz ja no volume normal (media perto de -17 dB)
     public float Passar(float entrada, int i, int[] alvo)
     {
-        for (int k = 0; k < QTD; k++) { double a = alvo[k] / 100.0; if (!pronto) v[k] = a; else { v[k] += (a - v[k]) * S20 * 0.3; if (Math.Abs(a - v[k]) < 1e-4) v[k] = a; } }
-        pronto = true; double s = entrada, q = Math.Abs(s);
-
-        // Limpar ruido: abaixa o que fica bem menor que a voz
-        envRuido += (q - envRuido) * (q > envRuido ? A1 : R120);
-        double alvoG = 1;
-        if (v[RUIDO] > 0) { double falta = (-52 + 20 * v[RUIDO]) - Db(envRuido); if (falta > 0) alvoG = Lin(-Math.Min(falta * 2, 30 * v[RUIDO])); }
-        ganhoRuido += (alvoG - ganhoRuido) * (alvoG > ganhoRuido ? A3 : R180); s *= ganhoRuido;
+        if (alvo != lido) { lido = alvo; parados = false; for (int k = 0; k < QTD; k++) alvos[k] = k == ECO ? alvo[k] / 100.0 : Forca(k, alvo[k] / 100.0); } // quem muda os ajustes troca a lista inteira
+        if (!parados) parados = true; else goto som;
+        for (int k = 0; k < QTD; k++) { double a = alvos[k]; if (!pronto) v[k] = a; else { v[k] += (a - v[k]) * S20 * 0.3; if (Math.Abs(a - v[k]) < 1e-4) v[k] = a; else parados = false; } }
+        som: pronto = true; double s = entrada, q;
 
         // Suavizar o S: so os agudos, so quando passam do ponto
         baixoS += (s - baixoS) * F3 + 1e-20; double alto = s - baixoS; passaS += (alto - passaS) * F5; double agudo = alto - passaS;
@@ -198,13 +204,13 @@ public class Estudio
         ganhoS += (alvoS - ganhoS) * (alvoS < ganhoS ? A1 : R60); s = baixoS + alto * ganhoS;
 
         // Compressor: ate 4 para 1, devolvendo o volume perdido
-        q = s * s; envC += (q - envC) * A8;
-        double limiar = -18 - 10 * v[COMP], razao = 1 + 3 * v[COMP], alvoC = Reducao(10 * Math.Log10(Math.Max(1e-14, envC)), limiar, razao);
-        redC += (alvoC - redC) * (alvoC > redC ? A8 : R120);
+        bool forte = v[COMP] > 1; q = s * s; envC += (q - envC) * (forte && q > envC ? A1 : A8); // forte, precisa reagir antes de o volume devolvido estalar
+        double limiar = -18 - 10 * v[COMP], razao = 1 + 3 * v[COMP], alvoC = v[COMP] > 0 ? Reducao(10 * Math.Log10(Math.Max(1e-14, envC)), limiar, razao) : 0;
+        redC += (alvoC - redC) * (alvoC > redC ? forte ? A1 : A8 : R120);
         if (v[COMP] > 0) s *= Lin(Reducao(-17, limiar, razao) * 0.85 - redC);
 
         // Calor: saturacao leve, sem mudar o volume medio
-        if (v[CALOR] > 0) { double f = 1 + 4 * v[CALOR], n = 0.2 * f / Math.Tanh(0.2 * f); s += v[CALOR] * 0.8 * (Math.Tanh(f * s) / f * n - s); }
+        if (v[CALOR] > 0) { double f = 1 + 4 * v[CALOR], n = 0.2 * f / Math.Tanh(0.2 * f); s += Math.Min(1, v[CALOR] * 0.8) * (Math.Tanh(f * s) / f * n - s); }
 
         // Brilho: agudos ate 8 dB acima
         baixoB += (s - baixoB) * F4 + 1e-20; if (v[BRILHO] > 0) s += (s - baixoB) * (Lin(8 * v[BRILHO]) - 1);
@@ -221,7 +227,7 @@ public class Estudio
         q = Math.Abs(s); envE += (q - envE) * (q > envE ? A3 : R120);
         double alvoE = v[ESPACO] > 0 ? Lin(-7 * v[ESPACO] * Math.Max(0, Math.Min(1, (Db(envE) + 38) / 14))) : 1;
         ganhoE += (alvoE - ganhoE) * (alvoE < ganhoE ? A40 : R400); Musica = ganhoE;
-        Eco = v[ECO] == 0.5 ? 0.82 : 0.82 + (v[ECO] - 0.5) * (v[ECO] > 0.5 ? 0.2 : 0.3);
+        Eco = Sala(v[ECO]);
         return (float)s;
     }
     double Ler(double p) { int a = (int)Math.Floor(p); double f = p - a; return anel[a & 4095] * (1 - f) + anel[(a + 1) & 4095] * f; }
@@ -274,7 +280,10 @@ public class Mistura
     {
         v = Ler(Path.Combine(pasta, "voz.wav")); m = Ler(Path.Combine(pasta, "musica.wav"));
         gv = Ganho(Media(v, 0.004), 0.14, 20); gm = Ganho(Media(m, 0.002), 0.09, 4);
-        PicosVoz = Picos(v, 1, gv); PicosMusica = Picos(m, 2, gm);
+        PicosVoz = Picos(v, 1, gv); PicosMusica = Picos(m, 2, gm); CriarEco();
+    }
+    void CriarEco()
+    {
         for (int c = 0; c < 2; c++)
         {
             pentes[c] = new float[4][]; for (int p = 0; p < 4; p++) pentes[c][p] = new float[TAM[c][p]];
@@ -285,7 +294,19 @@ public class Mistura
     // Autotune: calculado de uma vez, fora do som, e trocado com uma passagem suave de 20 ms
     volatile short[] afinada; short[] atual; int passagem; Afinador afinador; readonly object travaAfinar = new object(); public volatile int Tom = -1;
     public int DescobrirTom() { lock (travaAfinar) { if (Tom < 0) { if (afinador == null) afinador = new Afinador(v); Tom = Afinador.DescobrirTom(m, afinador.Nota); } return Tom; } }
-    public void Afinar(int forca, int tom) { if (forca <= 0) { afinada = v; return; } if (tom < 0) tom = DescobrirTom(); lock (travaAfinar) { if (afinador == null) afinador = new Afinador(v); afinada = afinador.Afinar(forca / 100.0, tom); } }
+    // Autotune e limpeza, nesta ordem: o chiado e aprendido na voz original. Guarda a voz afinada para mexer so na limpeza sem refazer tudo
+    Limpador limpador; short[] soAfinada; int forcaFeita = -1, tomFeito = -2;
+    public void Preparar(int forca, int tom, int ruido)
+    {
+        if (forca > 0 && tom < 0) tom = DescobrirTom();
+        lock (travaAfinar)
+        {
+            if (forca <= 0) { soAfinada = v; forcaFeita = 0; }
+            else if (forca != forcaFeita || tom != tomFeito) { if (afinador == null) afinador = new Afinador(v); soAfinada = afinador.Afinar(forca / 100.0, tom); forcaFeita = forca; tomFeito = tom; }
+            if (ruido > 0 && limpador == null) limpador = new Limpador(v);
+            afinada = ruido > 0 ? limpador.Limpar(soAfinada, ruido / 100.0) : soAfinada;
+        }
+    }
 
     float Amostra(int j)
     {
@@ -294,10 +315,24 @@ public class Mistura
     }
     short[] proxima;
 
+    // Refaz os picos da onda com os efeitos, passando a gravacao inteira pelo mesmo caminho do Tocar, em pedacos ao mesmo tempo. Volumes em 100%: a onda ja estica sozinha
+    float[] medeV, medeM; int medeDe;
+    Mistura(Mistura o) { v = o.v; m = o.m; gv = o.gv; gm = o.gm; afinada = o.afinada; Eco = o.Eco; Atraso = o.Atraso; Efeitos = o.Efeitos; CriarEco(); }
+    public void Medir(out float[] voz, out float[] musica)
+    {
+        var a = new float[PicosVoz.Length]; var b = new float[PicosMusica.Length]; int fim = m.Length / 2, partes = Math.Max(1, Math.Min(Environment.ProcessorCount - 2, fim / 480000)), blocos = (fim + BLOCO - 1) / BLOCO;
+        System.Threading.Tasks.Parallel.For(0, partes, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = partes }, p =>
+        {
+            int de = (int)((long)blocos * p / partes) * BLOCO, ate = Math.Min(fim, (int)((long)blocos * (p + 1) / partes) * BLOCO); var x = new Mistura(this) { medeV = a, medeM = b, medeDe = de };
+            x.Pular(Math.Max(0, de - 72000), false); var s = new short[9600]; while (x.Posicao < ate && x.Gerar(s, Math.Min(4800, ate - x.Posicao)) > 0) { } // 1,5 s antes, para eco e compressor ja estarem andando
+        });
+        voz = a; musica = b;
+    }
+
     // Enche "saida" (estereo) e devolve quantos quadros fez; 0 = acabou
     public int Gerar(short[] saida, int quadros)
     {
-        double av = Voz * gv, am = Musica * gm, ae = Eco * 0.9;
+        double av = Voz * gv, am = Musica * gm, ae = Estudio.Molhado(Eco);
         if (vozAgora < 0) { vozAgora = av; musicaAgora = am; ecoAgora = ae; desloca = deslocaNovo = Atraso * 48; }
         int n = Math.Min(quadros, Total - Posicao), ini = Posicao, destino = pulo; var efeitos = Efeitos;
         if (atual == null) atual = afinada ?? v; else if (passagem == 0 && afinada != null && afinada != atual) { proxima = afinada; passagem = TROCA; }
@@ -330,7 +365,12 @@ public class Mistura
                     float[] a = passa[c][p]; int k = i % a.Length; float y = a[k], e = r + y * 0.5f;
                     a[k] = e; r = y - e * 0.5f;
                 }
-                float x = (float)((i * 2 < m.Length ? m[i * 2 + c] / 32768.0 * musicaAgora * estudio.Musica : 0) + (c == 0 ? esq : dir) + r * ecoAgora), b;
+                float mus = (float)(i * 2 < m.Length ? m[i * 2 + c] / 32768.0 * musicaAgora * estudio.Musica : 0), canto = (float)((c == 0 ? esq : dir) + r * ecoAgora), x = mus + canto, b;
+                if (medeV != null)
+                {
+                    if (i >= medeDe) { int k = i / BLOCO; b = Math.Min(1.5f, Math.Abs(canto)); if (k < medeV.Length && b > medeV[k]) medeV[k] = b; b = Math.Min(1.5f, Math.Abs(mus)); if (k < medeM.Length && b > medeM[k]) medeM[k] = b; }
+                    continue;
+                }
                 if (Total - i < CAUDA) x *= (Total - i) / (float)CAUDA;
                 if (destino >= 0) x *= 1f - q / (float)n; else if (entrando && q < 480) x *= q / 480f;
                 b = Math.Abs(x);
@@ -400,7 +440,7 @@ public class Mistura
 
     static Mistura Montar(string pasta, double voz, double musica, double eco, int atraso, int[] efeitos, int afina, int tom)
     {
-        var x = new Mistura(pasta) { Voz = (float)voz, Musica = (float)musica, Eco = (float)eco, Atraso = atraso, Efeitos = efeitos ?? Estudio.Padrao }; x.Afinar(afina, tom); return x;
+        var x = new Mistura(pasta) { Voz = (float)voz, Musica = (float)musica, Eco = (float)eco, Atraso = atraso, Efeitos = efeitos ?? Estudio.Padrao }; x.Preparar(afina, tom, x.Efeitos[Estudio.RUIDO]); return x;
     }
 
     // O mesmo som do Tocar, inteiro na memoria, para cantar por cima
@@ -581,7 +621,7 @@ class Onda : FrameworkElement
 
     bool Pode { get { return !Vivo && voz != null && total > 0; } }
     public int Pos { get { return pos; } set { if (arrasta || pos == value) return; pos = value; Mover(); } }
-    public void Limpar(string aviso) { voz = musica = null; total = pos = 0; arrasta = false; pronta = false; Aviso = aviso; InvalidateVisual(); }
+    public void Limpar(string aviso) { passo = 0; voz = musica = null; total = pos = 0; arrasta = false; pronta = false; Aviso = aviso; InvalidateVisual(); }
     public void Mostrar(float[] v, float[] m, int t)
     {
         double maior = Math.Max(Maior(v, 0, v.Length), Maior(m, 0, m.Length));
@@ -589,6 +629,18 @@ class Onda : FrameworkElement
         if (SystemParameters.ClientAreaAnimation) cresce.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.05, 1, TimeSpan.FromMilliseconds(380)) { EasingFunction = new CubicEase() });
         InvalidateVisual();
     }
+    // As barras deslizam ate o desenho novo em poucos passos. Se pintar ficar lento, vai direto
+    float[] deV, deM, paraV, paraM; int passo;
+    public void Trocar(float[] v, float[] m) { if (voz == null || v.Length != voz.Length || m.Length != musica.Length) return; deV = voz; deM = musica; paraV = v; paraM = m; passo = 1; }
+    public void Andar()
+    {
+        if (passo == 0) return; const int PASSOS = 5; if (ultimaPintura > 12) passo = PASSOS;
+        if (passo >= PASSOS) { voz = paraV; musica = paraM; passo = 0; deV = deM = paraV = paraM = null; }
+        else { float f = passo / (float)PASSOS; f = f * (2 - f); voz = Meio(deV, paraV, f); musica = Meio(deM, paraM, f); passo++; }
+        pronta = false; InvalidateVisual();
+    }
+    static float[] Meio(float[] a, float[] b, float f) { var r = new float[a.Length]; for (int i = 0; i < r.Length; i++) r[i] = a[i] + (b[i] - a[i]) * f; return r; }
+    double ultimaPintura; readonly System.Diagnostics.Stopwatch cronometro = new System.Diagnostics.Stopwatch();
     public void Volumes(double v, double m) { if (v == volVoz && m == volMusica) return; volVoz = v; volMusica = m; Esticar(); }
     void Esticar() { altV.ScaleY = Vivo ? 1 : Math.Max(0.01, Math.Pow(volVoz, 0.75)); altM.ScaleY = Vivo ? 1 : Math.Max(0.01, Math.Pow(volMusica, 0.75)); }
     public void Comecar() { vivoV.Clear(); vivoM.Clear(); Vivo = true; pronta = false; InvalidateVisual(); }
@@ -684,7 +736,7 @@ class Onda : FrameworkElement
         if (!Vivo && pronta && (feita != RenderSize || feitaZ != nitidez)) Acompanhar(meio, meia);
         else if (Vivo || !pronta)
         {
-            Pintar(meio, meia);
+            cronometro.Restart(); Pintar(meio, meia); ultimaPintura = cronometro.Elapsed.TotalMilliseconds;
         }
         altM.CenterY = meio - 1.5; altV.CenterY = meio + 1.5; area.Rect = new Rect(0, topo, w, baixo - topo); Esticar();
         cresce.CenterY = meio;
@@ -749,7 +801,13 @@ public class Item : INotifyPropertyChanged
     void Avisar(string p) { if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs(p)); }
     public override string ToString() { return nome; }
 
-    public string Ajustes { get { string r = Voz + " " + Musica + " " + Eco + " " + Atraso; bool tem = Afina != 0 || Tom != -1; for (int k = 0; k < Estudio.QTD; k++) tem |= Efeitos[k] != Estudio.Padrao[k]; return tem ? r + " " + string.Join(" ", Efeitos) + " " + Afina + " " + Tom : r; } } // sem efeitos, igual ao formato antigo
+    public string Ajustes { get { string r = Voz + " " + Musica + " " + Eco + " " + Atraso; bool tem = Afina != 0 || Tom != -1; for (int k = 0; k < Estudio.QTD; k++) tem |= Efeitos[k] != Estudio.Padrao[k]; return (tem ? r + " " + string.Join(" ", Efeitos) + " " + Afina + " " + Tom : r) + " v2"; } } // v2 = escala nova dos efeitos
+    static string Atualizar(string a) // linha da escala antiga -> a mesma coisa na nova
+    {
+        if (string.IsNullOrEmpty(a) || a.EndsWith(" v2")) return a; var p = a.Split(' ');
+        try { if (p.Length < 4) return a; p[2] = Estudio.ConverterEco(int.Parse(p[2])).ToString(); if (p.Length >= 4 + Estudio.QTD) for (int k = 0; k < Estudio.QTD; k++) p[4 + k] = Estudio.Converter(k, int.Parse(p[4 + k])).ToString(); } catch (FormatException) { return a; }
+        if (p.Length == 4 + Estudio.QTD) return string.Join(" ", p) + " 0 -1 v2"; return string.Join(" ", p) + " v2";
+    }
     public bool Mp3Velho { get { return Mp3s.Count > 0 && Igual == null; } }
     static string Quando(DateTime d) { return d.ToString("d 'de' MMM, HH:mm", new CultureInfo("pt-BR")).Replace(".", ""); }
     public void Resumir() { Info = Onda.Tempo(Quadros) + (SemNome ? "" : "  ·  " + Quando(Data)) + (Mp3 == null ? "" : Mp3Velho ? "  ·  MP3 antigo" : "  ·  MP3 salvo"); }
@@ -764,10 +822,10 @@ public class Item : INotifyPropertyChanged
         foreach (string q3 in Directory.GetFiles(pasta, "*.mp3")) i.Mp3s.Add(new Versao { Arq = q3 });
         try
         {
-            string[] a = File.ReadAllLines(Path.Combine(pasta, "ajustes.txt")), v = a[0].Split(' ');
+            string[] a = File.ReadAllLines(Path.Combine(pasta, "ajustes.txt")), v = Atualizar(a[0]).Replace(" v2", "").Split(' ');
             i.Voz = int.Parse(v[0]); i.Musica = int.Parse(v[1]); i.Eco = int.Parse(v[2]); i.Atraso = int.Parse(v[3]); if (v.Length >= 4 + Estudio.QTD) for (int k = 0; k < Estudio.QTD; k++) i.Efeitos[k] = Math.Max(0, Math.Min(100, int.Parse(v[4 + k]))); if (v.Length >= 6 + Estudio.QTD) { i.Afina = Math.Max(0, Math.Min(100, int.Parse(v[4 + Estudio.QTD]))); i.Tom = Math.Max(-1, Math.Min(24, int.Parse(v[5 + Estudio.QTD]))); }
-            if (a.Length > 1 && a[1] != "" && i.Mp3s.Count == 1) i.Mp3s[0].Com = a[1];
-            for (int k = 2; k < a.Length; k++) { var c = a[k].Split('\t'); if (c.Length != 2) continue; string arq = Path.Combine(pasta, c[0]); if (File.Exists(arq)) i.Fez(arq, c[1] == "" ? null : c[1]); }
+            if (a.Length > 1 && a[1] != "" && i.Mp3s.Count == 1) i.Mp3s[0].Com = Atualizar(a[1]);
+            for (int k = 2; k < a.Length; k++) { var c = a[k].Split('\t'); if (c.Length != 2) continue; string arq = Path.Combine(pasta, c[0]); if (File.Exists(arq)) i.Fez(arq, c[1] == "" ? null : Atualizar(c[1])); }
         }
         catch (Exception) { } // ainda sem ajustes guardados
         i.Resumir(); return i;
@@ -1068,6 +1126,7 @@ public class Janela : Window
 
         if (tocando) { if (toque.Erro != null) { EscutarMic.falha = "A saída de som não abriu. Confira o fone ou a TV e tente de novo."; Pausar(); } else if (toque.Acabou) Pausar(); }
         if (!afinando && ja > afinarEm) Reafinar();
+        if (!medindo && ja > medirEm) Remedir(); onda.Andar();
         if (som != null)
         {
             onda.Pos = ja < buscadoAte ? buscado : tocando ? Math.Max(0, som.Posicao - Toque.NA_FILA) : som.Posicao;
@@ -1129,12 +1188,12 @@ public class Janela : Window
         ThreadPool.QueueUserWorkItem(delegate
         {
             Mistura nova = null; bool ruim = false;
-            try { nova = new Mistura(i.Pasta); ruim = nova.Total == 0; if (!ruim && i.Afina > 0) nova.Afinar(i.Afina, i.Tom); } catch (Exception) { ruim = true; }
+            try { nova = new Mistura(i.Pasta); ruim = nova.Total == 0; if (!ruim && (i.Afina > 0 || i.Efeitos[Estudio.RUIDO] > 0)) nova.Preparar(i.Afina, i.Tom, i.Efeitos[Estudio.RUIDO]); } catch (Exception) { ruim = true; }
             Dispatcher.BeginInvoke((Action)delegate
             {
                 if (Atual != i || som != null) return;
                 if (ruim) { onda.Limpar("Esta gravação está vazia ou com defeito."); return; }
-                som = nova; Aplicar(i, som); if (avancado && painel.IsVisible) VerTom(); onda.Mostrar(som.PicosVoz, som.PicosMusica, som.Total); 
+                som = nova; Aplicar(i, som); if (avancado && painel.IsVisible) VerTom(); onda.Mostrar(som.PicosVoz, som.PicosMusica, som.Total); medirEm = DateTime.Now.AddMilliseconds(420);
                 if (tocarAoAbrir) { tocarAoAbrir = false; Tocar(); }
             });
             if (EscutarMic.fase == 0) GC.Collect(); // as gravacoes antigas ocupam muita memoria
@@ -1182,8 +1241,19 @@ public class Janela : Window
     void MudarTom(int t) { var i = Atual; if (i == null || i.Tom == t) return; i.Tom = t; VerTom(); MudouAjuste(); }
     void Reafinar()
     {
-        var i = Atual; var x = som; afinarEm = DateTime.MaxValue; if (i == null || x == null) return; int f = i.Afina, t = i.Tom; afinando = true;
-        ThreadPool.QueueUserWorkItem(delegate { try { x.Afinar(f, t); } catch (Exception) { } afinando = false; });
+        var i = Atual; var x = som; afinarEm = DateTime.MaxValue; if (i == null || x == null) return; int f = i.Afina, t = i.Tom, r = i.Efeitos[Estudio.RUIDO]; afinando = true;
+        ThreadPool.QueueUserWorkItem(delegate { try { x.Preparar(f, t, r); } catch (Exception) { } afinando = false; medirEm = DateTime.MinValue; });
+    }
+    // As barras mostram o som ja com os efeitos
+    DateTime medirEm = DateTime.MaxValue; bool medindo;
+    void Remedir()
+    {
+        var x = som; medirEm = DateTime.MaxValue; if (x == null) return; medindo = true;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            float[] a = null, b = null; try { x.Medir(out a, out b); } catch (Exception) { }
+            Dispatcher.BeginInvoke((Action)delegate { medindo = false; if (som == x && a != null) onda.Trocar(a, b); });
+        });
     }
     void Efeitos(int[] v) { for (int k = 0; k < Estudio.QTD; k++) mE[k].Value = v[k]; }
     void Numeros()
@@ -1195,9 +1265,9 @@ public class Janela : Window
     void MudouAjuste()
     {
         var i = Atual; if (carregando || i == null) return;
-        i.Voz = (int)Math.Round(mVoz.Value); i.Musica = (int)Math.Round(mMusica.Value); i.Eco = (int)Math.Round(mEco.Value); i.Atraso = (int)Math.Round(mAtraso.Value); for (int k = 0; k < Estudio.QTD; k++) i.Efeitos[k] = (int)Math.Round(mE[k].Value); int af = (int)Math.Round(mAfina.Value); if (af != i.Afina || i.Tom != tomFeito) { i.Afina = af; tomFeito = i.Tom; afinarEm = DateTime.Now.AddMilliseconds(120); }
+        int ruidoAntes = i.Efeitos[Estudio.RUIDO]; i.Voz = (int)Math.Round(mVoz.Value); i.Musica = (int)Math.Round(mMusica.Value); i.Eco = (int)Math.Round(mEco.Value); i.Atraso = (int)Math.Round(mAtraso.Value); for (int k = 0; k < Estudio.QTD; k++) i.Efeitos[k] = (int)Math.Round(mE[k].Value); int af = (int)Math.Round(mAfina.Value); if (af != i.Afina || i.Tom != tomFeito || i.Efeitos[Estudio.RUIDO] != ruidoAntes) { i.Afina = af; tomFeito = i.Tom; afinarEm = DateTime.Now.AddMilliseconds(120); }
         if (recado.IsVisible && pendente == null) FecharRecado();
-        Numeros(); onda.Volumes(i.Voz / 100.0, i.Musica / 100.0); if (som != null) Aplicar(i, som); Botoes(); sujo = i; sujoDesde = DateTime.Now;
+        Numeros(); onda.Volumes(i.Voz / 100.0, i.Musica / 100.0); if (som != null) { Aplicar(i, som); if (medirEm == DateTime.MaxValue) medirEm = DateTime.Now.AddMilliseconds(60); } Botoes(); sujo = i; sujoDesde = DateTime.Now;
     }
     int tomFeito = -1; Item sujo; void GuardarAjustes() { sujoDesde = DateTime.MaxValue; if (sujo != null) { sujo.Guardar(); sujo = null; } }
 

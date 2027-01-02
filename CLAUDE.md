@@ -18,7 +18,7 @@ Depois de compilar:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-tela,t-av,t-mp3,t-gravar,t-cima,t-cima-queda,t-janela,t-instalar,t-sair'
-powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-video,t-video-queda,t-video-arquivo'
+powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-video,t-video-queda,t-video-arquivo,t-efeitos'
 powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-delay'
 ```
 
@@ -32,6 +32,7 @@ powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-delay'
 - `src/EscutarMic.cs`: microfone e gravação
 - `src/Janela.cs`: tela, tocador, efeitos, autotune e MP3
 - `src/Camera.cs`: webcam, gravação do vídeo e junção com o som
+- `src/Limpador.cs`: Limpar ruído
 - `src/tela.xaml`: desenho da tela
 - `instalador/`: instalador e desinstalador
 
@@ -44,4 +45,6 @@ powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-delay'
 - Em **Cantar por cima**, a base sai pela linha de áudio do microfone (`Gravador.Fundo`), que anota a hora em que cada bloco toca. É isso que alinha a voz; não toque a base pelo `Toque`.
 - A câmera começa desligada e só abre pela chave **Gravar vídeo**. O `video.mp4` não tem som e começa no mesmo instante da voz (`Gravador.zero`); o **Atraso da voz** desloca a imagem junto.
 - O `MediaElement` prende a pasta da gravação: feche com `AbrirVideo(null)` antes de mover.
+- Os efeitos vão de 0 a 100% e o máximo é exagerado de propósito. Mudou a força de algum? Troque também a conversão (`Estudio.Converter` e o `v2` do `ajustes.txt`), senão as gravações já ajustadas mudam de som.
+- As barras mostram o som já com os efeitos: `Mistura.Medir` passa a gravação pelo mesmo `Gerar` do tocador.
 - As barras da onda são pintadas como imagem. Não volte a desenhar uma forma por barra, porque a tela trava.
