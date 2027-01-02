@@ -23,14 +23,14 @@ function El2 { $w.FindFirst('Descendants',(New-Object Windows.Automation.Propert
 function Linha { @(Get-Content "$kar\Longa\ajustes.txt")[0] }
 $antes=(Get-FileHash "$kar\Longa\voz.wav","$kar\Longa\musica.wav").Hash -join ' '; [IO.File]::WriteAllText("$kar\Longa\ajustes.txt","100 100 25 0 v2`r`n100 100 25 0 v2`r`n"); [IO.File]::WriteAllBytes("$kar\Longa\Longa.mp3",(New-Object byte[] 100))
 try {
- Subir; Escolhe 'Longa'; Start-Sleep -Milliseconds 900; $em=Txt 'salvarTexto'; Clica (El 'cortar'); Start-Sleep -Milliseconds 300; Ok 'abre o corte sem nada marcado' ((El 'corteTexto') -and -not (El 'corteTirar').Current.IsEnabled -and -not (El 'corteVoltar')) (Txt 'corteTexto')
+ Subir; Escolhe 'Longa'; Start-Sleep -Milliseconds 900; $em=EstadoMp3; Clica (El 'cortar'); Start-Sleep -Milliseconds 300; Ok 'abre o corte sem nada marcado' ((El 'corteTexto') -and -not (El 'corteTirar').Current.IsEnabled -and -not (El 'corteVoltar')) (Txt 'corteTexto')
  Marca '5-8.5'; Ok 'marca um pedaco' ((El 'corteTirar').Current.IsEnabled) (Txt 'corteTexto'); Foto 'c-marca'
- Clica (El 'corteTirar'); Start-Sleep -Milliseconds 900; Ok 'tira o pedaco' ((Txt 'fim') -match '0:16' -and (Linha) -match ' c:240000-408000 v2$' -and (El 'corteVoltar')) "$(Txt 'fim') | $(Linha) | $(Txt 'recadoTexto')"; Ok 'mp3 antigo fica como outra versao' ((Txt 'salvarTexto') -ne $em) "$em -> $(Txt 'salvarTexto')"; Foto 'c-depois'
+ Clica (El 'corteTirar'); Start-Sleep -Milliseconds 900; Ok 'tira o pedaco' ((Txt 'fim') -match '0:16' -and (Linha) -match ' c:240000-408000 v2$' -and (El 'corteVoltar')) "$(Txt 'fim') | $(Linha) | $(Txt 'recadoTexto')"; Ok 'mp3 antigo fica como outra versao' ((EstadoMp3) -ne $em) "$em -> $(EstadoMp3)"; Foto 'c-depois'
  Clica (El 'tocar'); Start-Sleep -Milliseconds 2600; Ok 'toca passando pela emenda' ((El 'tocar').Current.Name -eq 'Pausar') (Txt 'agora'); Clica (El 'tocar')
  Marca '2-6'; Clica (El 'corteManter'); Start-Sleep -Milliseconds 600; Ok 'fica so com o pedaco' ((Txt 'fim') -match '0:04') "$(Txt 'fim') | $(Linha)"
  Clica (El 'recadoBotao'); Start-Sleep -Milliseconds 500; Ok 'desfazer volta um passo' ((Txt 'fim') -match '0:16' -and (Linha) -match ' c:240000-408000 v2$') (Linha)
  Escolhe 'Outra'; Start-Sleep -Milliseconds 700; Ok 'trocar de gravacao fecha o corte' (-not (El 'corteTirar') -and (Txt 'fim') -match '0:08'); Escolhe 'Longa'; Start-Sleep -Milliseconds 700
 } finally { Fim }
-try { Subir; Escolhe 'Longa'; Start-Sleep -Milliseconds 900; Ok 'lembra o corte ao reabrir' ((Txt 'fim') -match '0:16') (Txt 'fim'); Clica (El 'cortar'); Start-Sleep -Milliseconds 300; Clica (El 'corteVoltar'); Start-Sleep -Milliseconds 500; Ok 'volta ao original' ((Txt 'fim') -match '0:20' -and (Linha) -eq '100 100 25 0 v2' -and (Txt 'salvarTexto') -eq $em) "$(Txt 'fim') | $(Linha) | $(Txt 'salvarTexto')" } finally { Fim }
+try { Subir; Escolhe 'Longa'; Start-Sleep -Milliseconds 900; Ok 'lembra o corte ao reabrir' ((Txt 'fim') -match '0:16') (Txt 'fim'); Clica (El 'cortar'); Start-Sleep -Milliseconds 300; Clica (El 'corteVoltar'); Start-Sleep -Milliseconds 500; Ok 'volta ao original' ((Txt 'fim') -match '0:20' -and (Linha) -eq '100 100 25 0 v2' -and (EstadoMp3) -eq $em) "$(Txt 'fim') | $(Linha) | $(EstadoMp3)" } finally { Fim }
 Ok 'arquivos da gravacao intactos' (((Get-FileHash "$kar\Longa\voz.wav","$kar\Longa\musica.wav").Hash -join ' ') -eq $antes)
 if(Test-Path "$run\erro-janela.txt"){ 'FALHOU  erro'; Get-Content "$run\erro-janela.txt" }

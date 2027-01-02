@@ -558,7 +558,7 @@ static class Pincel
     public static SolidColorBrush De(byte r, byte g, byte b) { var p = new SolidColorBrush(Color.FromRgb(r, g, b)); p.Freeze(); return p; }
     public static readonly SolidColorBrush Texto = De(255, 255, 255), Fraco = De(171, 171, 171), Fundo = De(39, 39, 39), Linha = De(68, 68, 68), Aviso = De(255, 153, 164);
     public static readonly SolidColorBrush Voz = De(238, 90, 112), Musica = De(196, 196, 196), VozApagada = De(112, 62, 71), MusicaApagada = De(80, 80, 80);
-    public static readonly SolidColorBrush Marca = new SolidColorBrush(Color.FromArgb(44, 255, 255, 255)), Beirada = De(255, 200, 87);
+    public static readonly SolidColorBrush Marca = new SolidColorBrush(Color.FromArgb(44, 255, 255, 255)), Beirada = Voz;
     public static readonly SolidColorBrush Mira = Fina(); static SolidColorBrush Fina() { var p = new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)); p.Freeze(); return p; }
     public static readonly Typeface Miudo = new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     public static FormattedText Escrever(Visual v, string t, Typeface f, double tam, Brush cor) { return new FormattedText(t, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, f, tam, cor, VisualTreeHelper.GetDpi(v).PixelsPerDip); }
@@ -960,8 +960,8 @@ public class Janela : Window
         lista.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(delegate(object o, RoutedEventArgs e) { var b = e.OriginalSource as Button; if (b != null) Excluir(b.DataContext as Item); }));
         lista.KeyDown += delegate(object o, KeyEventArgs e) { if (e.Key == Key.Delete) { Excluir(Atual); e.Handled = true; } };
         var menu = new ContextMenu { Style = (Style)raiz.FindResource("Menu"), HasDropShadow = true };
-        Menu(menu, "Cortar", delegate { ModoCorte(true); }); Menu(menu, "Cantar por cima", CantarPorCima); Menu(menu, "Renomear", Renomear); Menu(menu, "Salvar em MP3", Salvar); Menu(menu, "Abrir pasta", AbrirPasta); Menu(menu, "Excluir", delegate { Excluir(Atual); });
-        lista.ContextMenu = menu; lista.ContextMenuOpening += delegate(object o, ContextMenuEventArgs e) { if (Atual == null) e.Handled = true; };
+        Menu(menu, "Cortar", delegate { ModoCorte(true); }); Menu(menu, "Cantar por cima", CantarPorCima); Menu(menu, "Renomear", Renomear); Menu(menu, "Salvar MP3", Salvar); Menu(menu, "Salvar vídeo", SalvarVideo); var menuVideo = (MenuItem)menu.Items[menu.Items.Count - 1]; Menu(menu, "Abrir pasta", AbrirPasta); Menu(menu, "Excluir", delegate { Excluir(Atual); });
+        lista.ContextMenu = menu; lista.ContextMenuOpening += delegate(object o, ContextMenuEventArgs e) { if (Atual == null) e.Handled = true; else Ver(menuVideo, Atual.TemVideo); };
         var opcoes = new ContextMenu { Style = (Style)raiz.FindResource("Menu"), HasDropShadow = true }; Menu(opcoes, "Cortar", delegate { ModoCorte(true); }); Menu(opcoes, "Cantar por cima", CantarPorCima); Menu(opcoes, "Renomear", Renomear); Menu(opcoes, "Abrir pasta", AbrirPasta); Menu(opcoes, "Excluir", delegate { Excluir(Atual); });
         Achar<Button>("mais").Click += delegate { opcoes.PlacementTarget = Achar<Button>("mais"); opcoes.Placement = PlacementMode.Bottom; AbrirMenu(opcoes); };
 
@@ -995,15 +995,39 @@ public class Janela : Window
         Achar<Button>("recadoBotao").Click += delegate { var a = recadoAcao; FecharRecado(); if (a != null) a(); };
 
         Mesa.Rolagem(Achar<ScrollViewer>("rolagem")); Mesa.Ligar(mVoz, 100); Mesa.Ligar(mMusica, 100); Mesa.Ligar(mEco, 25); Mesa.Ligar(mAtraso, 0); Mesa.Ligar(mAfina, 0); for (int k = 0; k < Estudio.QTD; k++) Mesa.Ligar(mE[k], Estudio.Padrao[k]);
+        Digitar(mVoz, "nVoz"); Digitar(mMusica, "nMusica"); Digitar(mEco, "nEco"); Digitar(mAtraso, "nAtraso"); Digitar(mAfina, "nAfina"); for (int k = 0; k < Estudio.QTD; k++) Digitar(mE[k], "nE" + k);
         PreviewKeyDown += Teclas;
         // Depois de clicar com o mouse, o espaco volta a ser tocar e pausar
-        AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(delegate { if (InputManager.Current.MostRecentInputDevice is MouseDevice && !editor.IsVisible) onda.Focus(); }), true);
+        AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(delegate(object o, RoutedEventArgs e) { if (digitando != null && digitandoEm != e.OriginalSource) digitando(true); if (InputManager.Current.MostRecentInputDevice is MouseDevice && !editor.IsVisible && digitando == null) onda.Focus(); }), true);
         SizeChanged += delegate { Escalar(); }; SourceInitialized += delegate { Escurecer(); Encaixar(); };
         LembrarPosicao();
         if (EscutarMic.Teste) { ShowActivated = false; ShowInTaskbar = false; WindowState = WindowState.Normal; WindowStartupLocation = WindowStartupLocation.Manual; Left = -6000; Top = 60; }
         relogio.Tick += delegate { Atualizar(); };
         Listar(); Atualizar(); relogio.Start();
         ThreadPool.QueueUserWorkItem(delegate { EscutarMic.Recuperar(); Dispatcher.BeginInvoke((Action)delegate { int n = EscutarMic.recuperadas; if (n == 0) return; EscutarMic.recuperadas = 0; Listar(); Recado(n == 1 ? "Recuperei uma gravação interrompida." : "Recuperei " + n + " gravações interrompidas.", null, null); }); });
+    }
+
+    // O numero embaixo de cada ajuste vira uma caixa de texto: clique nele, ou digite com o botao em foco
+    Action<bool> digitando; object digitandoEm;
+    void Digitar(Slider s, string nome)
+    {
+        var n = Achar<TextBlock>(nome); var pai = (Panel)n.Parent; int lugar = pai.Children.IndexOf(n); pai.Children.RemoveAt(lugar); n.VerticalAlignment = VerticalAlignment.Center; string titulo = AutomationProperties.GetName(s);
+        var b = new Button { Name = "digitar_" + nome, Style = (Style)raiz.FindResource("Quieto"), Content = n, Height = 24, Padding = new Thickness(9, 0, 9, 0), HorizontalAlignment = HorizontalAlignment.Center, Cursor = Cursors.IBeam, ToolTip = "Clique para digitar" }; AutomationProperties.SetName(b, "Digitar o valor: " + titulo);
+        var t = new TextBox { Name = "valor_" + nome, Visibility = Visibility.Collapsed, Width = 58, Height = 24, MaxLength = 7, FontSize = 13, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Background = Pincel.De(30, 30, 30), Foreground = Pincel.Texto, CaretBrush = Pincel.Texto, SelectionBrush = Pincel.Voz, BorderBrush = Pincel.Voz, BorderThickness = new Thickness(0, 0, 0, 2), Padding = new Thickness(0) }; AutomationProperties.SetName(t, titulo);
+        var g = new Grid(); g.Children.Add(b); g.Children.Add(t); pai.Children.Insert(lugar, g);
+        Action<bool> fechar = null; fechar = delegate(bool vale)
+        {
+            if (digitando != fechar) return; digitando = null; digitandoEm = null; double v; string x = t.Text.Replace("%", "").Replace("ms", "").Replace('\u2212', '-').Replace(" ", "").Replace(',', '.');
+            if (vale && double.TryParse(x, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out v)) s.Value = Math.Max(s.Minimum, Math.Min(s.Maximum, Math.Round(v)));
+            bool tinha = t.IsKeyboardFocused; t.Visibility = Visibility.Collapsed; b.Visibility = Visibility.Visible; if (tinha) s.Focus(); // dai as setas continuam de 1 em 1
+        };
+        Action<string> abrir = delegate(string x)
+        {
+            if (digitando != null) digitando(true); digitando = fechar; digitandoEm = b; t.Text = x ?? s.Value.ToString("0"); b.Visibility = Visibility.Hidden; t.Visibility = Visibility.Visible; g.UpdateLayout();
+            if (!EscutarMic.Teste) t.Focus(); if (x == null) t.SelectAll(); else t.CaretIndex = x.Length;
+        };
+        b.Click += delegate { abrir(null); }; s.TextInput += delegate(object o, TextCompositionEventArgs e) { if (e.Text.Length == 1 && (char.IsDigit(e.Text[0]) || e.Text[0] == '-' && s.Minimum < 0)) { abrir(e.Text); e.Handled = true; } };
+        t.LostKeyboardFocus += delegate { fechar(true); }; t.KeyDown += delegate(object o, KeyEventArgs e) { if (e.Key == Key.Enter || e.Key == Key.Escape) { e.Handled = true; fechar(e.Key == Key.Enter); } };
     }
 
     static bool DentroDe<T>(object o) where T : DependencyObject { var d = o as DependencyObject; while (d != null) { if (d is T) return true; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d); } return false; }
@@ -1021,7 +1045,7 @@ public class Janela : Window
 
     void Teclas(object o, KeyEventArgs e)
     {
-        if (editor.IsKeyboardFocused || palco.IsVisible) return;
+        if (Keyboard.FocusedElement is TextBox || palco.IsVisible) return;
         if (e.Key == Key.Space && !(Keyboard.FocusedElement is ButtonBase) && Atual != null) { Tocar(); e.Handled = true; }
         else if (e.Key == Key.Escape && onda.Corta) { ModoCorte(false); e.Handled = true; }
         else if (e.Key == Key.Delete && onda.Corta && !DentroDe<ListBox>(Keyboard.FocusedElement)) { Cortar(false); e.Handled = true; }
@@ -1058,7 +1082,7 @@ public class Janela : Window
         return IntPtr.Zero;
     }
 
-    void Painel(bool sim) { if (sim) ModoCorte(false); Ver(painel, sim); Achar<Button>("ajustar").Background = sim ? Pincel.De(56, 56, 56) : Brushes.Transparent; if (sim) Surgir(painel); }
+    void Painel(bool sim) { if (sim) ModoCorte(false); recado.Margin = new Thickness(24, 0, sim ? 368 : 24, 20); Ver(painel, sim); Achar<Button>("ajustar").Background = sim ? Pincel.De(56, 56, 56) : Brushes.Transparent; if (sim) Surgir(painel); }
     void Restaurar()
     {
         var i = Atual; if (i == null) return; ConfirmarExclusao(); int[] b = { i.Voz, i.Musica, i.Eco, i.Atraso, i.Afina, i.Tom }, e = (int[])i.Efeitos.Clone();
@@ -1107,7 +1131,7 @@ public class Janela : Window
     void AbrirVideo(Item i)
     {
         bool tem = i != null && i.TemVideo; videoAnda = false; videoEm = -1; if (video.Source != null) { video.Close(); video.Source = null; }
-        Achar<RowDefinition>("linhaVideo").Height = tem ? new GridLength(1.4, GridUnitType.Star) : new GridLength(0); Ver(Achar<Border>("lugarVideo"), tem); Ver(video, tem); Ver(Achar<TextBlock>("videoTexto"), false);
+        Achar<RowDefinition>("linhaVideo").Height = tem ? new GridLength(1.4, GridUnitType.Star) : new GridLength(0); Ver(Achar<Border>("lugarVideo"), tem); Ver(Achar<Button>("salvarVideo"), tem); Ver(video, tem); Ver(Achar<TextBlock>("videoTexto"), false);
         if (tem) { video.Source = new Uri(i.Video); video.Pause(); }
     }
     // O som manda; o video corre atras dele e so e acertado quando se afasta
@@ -1207,7 +1231,7 @@ public class Janela : Window
         }
         AcompanharVideo(ja); Achar<Button>("salvarVideo").IsEnabled = !ocupado && som != null;
         string ic = tocando ? PAUSA : PLAY; if ((string)tocar.Content != ic) { tocar.Content = ic; AutomationProperties.SetName(tocar, tocando ? "Pausar" : "Tocar"); }
-        salvar.IsEnabled = !ocupado && Atual != null; Achar<Button>("porCima").IsEnabled = Achar<Button>("cortar").IsEnabled = som != null; Ver(Achar<Button>("cortar"), !editor.IsVisible && (!painel.IsVisible || Achar<Border>("lugarOnda").ActualWidth >= 620)); Ver(Achar<Button>("porCima"), !editor.IsVisible && (!painel.IsVisible || Achar<Border>("lugarOnda").ActualWidth >= 500)); // sem espaco, fica so no menu
+        salvar.IsEnabled = !ocupado && Atual != null; Achar<Button>("porCima").IsEnabled = Achar<Button>("cortar").IsEnabled = som != null; Ver(Achar<Button>("cortar"), !editor.IsVisible && (!painel.IsVisible || Achar<Border>("lugarOnda").ActualWidth >= 740)); Ver(Achar<Button>("porCima"), !editor.IsVisible && (!painel.IsVisible || Achar<Border>("lugarOnda").ActualWidth >= 640)); // sem espaco, fica so no menu
         if (ja - sujoDesde > TimeSpan.FromSeconds(0.6) && sujoDesde != DateTime.MaxValue) GuardarAjustes();
         if ((recado.IsVisible || pendente != null) && ja > recadoAte && !recado.IsMouseOver) { FecharRecado(); ConfirmarExclusao(); }
     }
@@ -1254,7 +1278,7 @@ public class Janela : Window
     // Carrega a gravacao escolhida e desenha a onda
     void Abrir()
     {
-        var i = Atual; Pausar(); GuardarAjustes(); FecharEditor(); ModoCorte(false); voltas.Clear(); AbrirVideo(i); som = null; tocarAoAbrir = false; buscadoAte = DateTime.MinValue; agora.Text = "0:00"; onda.Limpar("Abrindo…");
+        var i = Atual; if (digitando != null) digitando(false); Pausar(); GuardarAjustes(); FecharEditor(); ModoCorte(false); voltas.Clear(); AbrirVideo(i); som = null; tocarAoAbrir = false; buscadoAte = DateTime.MinValue; agora.Text = "0:00"; onda.Limpar("Abrindo…");
         if (i == null) return;
         carregando = true; mVoz.Value = i.Voz; mMusica.Value = i.Musica; mEco.Value = i.Eco; mAtraso.Value = i.Atraso; for (int k = 0; k < Estudio.QTD; k++) mE[k].Value = i.Efeitos[k]; mAfina.Value = i.Afina; carregando = false;
         Numeros(); VerTom(); Cabecalho(); onda.Volumes(i.Voz / 100.0, i.Musica / 100.0); Achar<TextBlock>("fim").Text = " / " + Onda.Tempo(i.Quadros);
@@ -1282,7 +1306,7 @@ public class Janela : Window
     void Botoes()
     {
         var i = Atual; if (i == null) return; i.Resumir(); if (!editor.IsVisible) InfoNormal();
-        bool pronto = i.Mp3 != null && !i.Mp3Velho; Achar<TextBlock>("salvarTexto").Text = i.Mp3 == null ? "Salvar MP3" : pronto ? "Mostrar MP3" : "Salvar outro MP3"; Ver(Achar<Button>("salvarMais"), i.Mp3Velho);
+        if (!ocupado) Achar<TextBlock>("salvarTexto").Text = "Salvar MP3"; AutomationProperties.SetItemStatus(salvar, ocupado ? "Salvando" : i.Mp3 == null ? "Sem MP3" : i.Mp3Velho ? "MP3 antigo" : "MP3 salvo"); Ver(Achar<Button>("salvarMais"), i.Mp3Velho);
     }
 
     static void Aplicar(Item i, Mistura m) { m.Voz = i.Voz / 100f; m.Musica = i.Musica / 100f; m.Eco = i.Eco / 100f; m.Atraso = i.Atraso; m.Efeitos = (int[])i.Efeitos.Clone(); }
@@ -1405,9 +1429,9 @@ public class Janela : Window
     void Salvar(bool troca)
     {
         var i = Atual; if (i == null || ocupado || EscutarMic.fase != 0) return;
-        i.Conferir(); if (i.Mp3 != null && !i.Mp3Velho) { MostrarMp3(); return; }
+        i.Conferir(); if (i.Mp3 != null && !i.Mp3Velho) { Botoes(); Recado("Este MP3 já está salvo.", "Mostrar", MostrarMp3); return; }
         var efeitos = (int[])i.Efeitos.Clone(); int afina = i.Afina, tom = i.Tom; string com = i.Ajustes, para = troca && i.Mp3 != null ? i.Mp3 : i.Livre(); int vz = i.Voz, mu = i.Musica, ec = i.Eco, at = i.Atraso; var cortes = i.Cortes; Ver(Achar<Button>("salvarMais"), false);
-        ocupado = true; Interlocked.Increment(ref EscutarMic.Salvando); Achar<TextBlock>("salvarTexto").Text = "Salvando…";
+        ocupado = true; Interlocked.Increment(ref EscutarMic.Salvando); Achar<TextBlock>("salvarTexto").Text = "Salvando…"; AutomationProperties.SetItemStatus(salvar, "Salvando");
         ThreadPool.QueueUserWorkItem(delegate
         {
             string e = null;

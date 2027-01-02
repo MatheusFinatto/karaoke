@@ -18,10 +18,12 @@ Funciona no Windows 11.
 1. Coloque um fone e deixe a música pronta, no YouTube por exemplo.
 2. Clique em **Gravar**, solte a música e cante.
 3. Quando terminar, pare a gravação e ouça como ficou.
-4. Ajuste o volume da voz, da música e o eco. Dá para mexer enquanto toca.
+4. Em **Ajustar som**, mude o volume da voz, da música e o eco. Dá para mexer enquanto toca, ou clicar no número e digitar.
 5. Salve em MP3.
 
 Você pode salvar vários MP3 da mesma gravação, cada um com um som diferente.
+
+Sobrou silêncio no começo ou errou um pedaço? Clique em **Cortar**, arraste na onda para marcar e escolha **Tirar o pedaço** ou **Manter só o pedaço**. A gravação original continua guardada: **Restaurar** traz tudo de volta.
 
 Quer tocar um instrumento e cantar depois? Grave o instrumento, ajuste o som e clique em **Cantar por cima**. O app toca essa gravação no seu fone enquanto grava sua voz e para sozinho no fim. A gravação do instrumento continua guardada. Se o botão não aparecer, ele está no menu **⋯**.
 
