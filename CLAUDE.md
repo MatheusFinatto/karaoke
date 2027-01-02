@@ -18,17 +18,20 @@ Depois de compilar:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-tela,t-av,t-mp3,t-gravar,t-cima,t-cima-queda,t-janela,t-instalar,t-sair'
+powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-video,t-video-queda,t-video-arquivo'
 powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-delay'
 ```
 
 - Rodam em paralelo, com gravações falsas e numa área de trabalho separada. O resultado de cada um fica em `testes\saida-<nome>.txt`.
-- `t-gravar`, `t-cima`, `t-cima-queda` e `t-delay` usam o microfone de verdade. O `t-delay` tranca o mic por alguns segundos: rode sozinho e nunca durante uma ligação ou gravação.
+- `t-gravar`, `t-cima`, `t-cima-queda`, `t-video`, `t-video-queda` e `t-delay` usam o microfone de verdade. O `t-delay` tranca o mic por alguns segundos: rode sozinho e nunca durante uma ligação ou gravação.
+- Os testes de vídeo usam uma câmera falsa (`KARAOKE_CAMERA=falsa`) e nunca abrem a webcam.
 - A área separada não serve para medir fluidez nem arrastar com o mouse.
 
 ## Código
 
 - `src/EscutarMic.cs`: microfone e gravação
 - `src/Janela.cs`: tela, tocador, efeitos, autotune e MP3
+- `src/Camera.cs`: webcam, gravação do vídeo e junção com o som
 - `src/tela.xaml`: desenho da tela
 - `instalador/`: instalador e desinstalador
 
@@ -39,4 +42,6 @@ powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-delay'
 - Nunca altere nem apague as gravações em `Músicas\Karaoke`.
 - Por padrão o app divide o microfone com os outros programas. Só o botão **Menor delay** pode trancar o mic.
 - Em **Cantar por cima**, a base sai pela linha de áudio do microfone (`Gravador.Fundo`), que anota a hora em que cada bloco toca. É isso que alinha a voz; não toque a base pelo `Toque`.
+- A câmera começa desligada e só abre pela chave **Gravar vídeo**. O `video.mp4` não tem som e começa no mesmo instante da voz (`Gravador.zero`); o **Atraso da voz** desloca a imagem junto.
+- O `MediaElement` prende a pasta da gravação: feche com `AbrirVideo(null)` antes de mover.
 - As barras da onda são pintadas como imagem. Não volte a desenhar uma forma por barra, porque a tela trava.

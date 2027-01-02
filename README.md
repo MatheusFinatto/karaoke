@@ -25,6 +25,8 @@ Você pode salvar vários MP3 da mesma gravação, cada um com um som diferente.
 
 Quer tocar um instrumento e cantar depois? Grave o instrumento, ajuste o som e clique em **Cantar por cima**. O app toca essa gravação no seu fone enquanto grava sua voz e para sozinho no fim. A gravação do instrumento continua guardada. Se o botão não aparecer, ele está no menu **⋯**.
 
+Quer aparecer também? Ligue **Gravar vídeo** antes de gravar e o app filma você com a webcam. Depois, **Salvar vídeo** junta a imagem com o som do jeito que você ajustou. A câmera começa sempre desligada.
+
 Quer brincar mais? No **Avançado** tem afinação automática (autotune) e outros efeitos para a voz. O **i** ao lado de cada nome explica o que ele faz.
 
 ## Onde ficam as gravações

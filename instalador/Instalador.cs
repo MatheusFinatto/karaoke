@@ -15,14 +15,14 @@ using Microsoft.Win32;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("Instalador do Karaokê")]
 [assembly: AssemblyProduct("Karaokê")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyFileVersion("2.0.0.0")]
 
 // Instala so para o usuario atual, sem pedir administrador. O mesmo programa, copiado para a pasta do app, desinstala.
 // --silencioso: sem janela. --desinstalar: remove. KARAOKE_TESTE=pasta: faz tudo dentro dela.
 static class Instalador
 {
-    const string VERSAO = "1.0.0";
+    const string VERSAO = "2.0.0";
     static readonly string teste = Environment.GetEnvironmentVariable("KARAOKE_TESTE");
     static readonly bool emTeste = !string.IsNullOrEmpty(teste);
     static string Lugar(Environment.SpecialFolder p, string t) { string r = emTeste ? Path.Combine(teste, t) : Environment.GetFolderPath(p); if (emTeste) Directory.CreateDirectory(r); return r; }

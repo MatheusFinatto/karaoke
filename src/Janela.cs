@@ -21,8 +21,8 @@ using System.Windows.Threading;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyTitle("Karaokê")]
 [assembly: System.Reflection.AssemblyProduct("Karaokê")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.0.0.0")]
 // Autotune: descobre a nota cantada a cada 10 ms e puxa so a voz para a nota certa do tom, mantendo o timbre (PSOLA)
 public class Afinador
 {
@@ -736,6 +736,8 @@ public class Item : INotifyPropertyChanged
     public void Conferir() { Mp3s.RemoveAll(delegate(Versao v) { return !File.Exists(v.Arq); }); } // apagado por fora
     public string Base { get { return SemNome ? "Karaoke " + Data.ToString("yyyy-MM-dd HH'h'mm") : Path.GetFileName(Pasta); } }
     public string Livre() { for (int k = 1; ; k++) { string q = Path.Combine(Pasta, Base + (k == 1 ? "" : " (" + k + ")") + ".mp3"); if (!File.Exists(q)) return q; } }
+    public string LivreVideo() { for (int k = 1; ; k++) { string q = Path.Combine(Pasta, Base + (k == 1 ? "" : " (" + k + ")") + ".mp4"); if (!File.Exists(q)) return q; } }
+    public string Video { get { return Path.Combine(Pasta, Camera.PRONTO); } } public bool TemVideo { get { return File.Exists(Video); } }
     public string Pasta; public bool SemNome; public DateTime Data; public long Quadros;
     public int Voz = 100, Musica = 100, Eco = 25, Atraso; public int Afina, Tom = -1; public int[] Efeitos = (int[])Estudio.Padrao.Clone();
     string nome = "", info = "";
@@ -813,6 +815,9 @@ public class Janela : Window
         Achar<Button>("ajustar").Click += delegate { Painel(!painel.IsVisible); }; Achar<Button>("painelFechar").Click += delegate { Painel(false); }; nome.MouseLeftButtonUp += delegate { Renomear(); };
         gravar.Click += delegate { Pausar(); EscutarMic.falha = null; EscutarMic.Pedir(2); };
         Achar<Button>("porCima").Click += delegate { CantarPorCima(); };
+        camera = Achar<CheckBox>("camera"); video = Achar<MediaElement>("video"); previa = Achar<Border>("previa"); Achar<Image>("previaImagem").Source = previaImg;
+        RoutedEventHandler filmou = delegate { if (camera.IsChecked == Camera.Ligada) return; EscutarMic.falha = null; if (camera.IsChecked == true) Camera.Ligar(); else Camera.Desligar(); }; camera.Checked += filmou; camera.Unchecked += filmou;
+        video.MediaFailed += delegate { Ver(video, false); Ver(Achar<TextBlock>("videoTexto"), true); }; Achar<Button>("salvarVideo").Click += delegate { SalvarVideo(); };
         parar.Click += delegate { if (EscutarMic.fase == 2) EscutarMic.Pedir(2); };
         RoutedEventHandler trocou = delegate { if (ouvir.IsChecked != EscutarMic.Ligado) { EscutarMic.falha = null; EscutarMic.Pedir(1); } }; ouvir.Checked += trocou; ouvir.Unchecked += trocou;
         RoutedEventHandler calou = delegate { if (palcoOuvir.IsChecked != (EscutarMic.Ligado && !EscutarMic.mudo)) EscutarMic.Pedir(1); }; palcoOuvir.Checked += calou; palcoOuvir.Unchecked += calou;
@@ -960,12 +965,64 @@ public class Janela : Window
     public void TrazerParaFrente() { if (EscutarMic.Teste) return; if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Topmost = true; Activate(); Topmost = false; }
     protected override void OnContentRendered(EventArgs e) { base.OnContentRendered(e); TrazerParaFrente(); }
 
+    // Camera: a previa na esquerda e o video da gravacao em cima da onda
+    CheckBox camera; MediaElement video; Border previa; const int PL = 472, PA = 266; readonly int[] previaBuf = new int[PL * PA]; readonly WriteableBitmap previaImg = new WriteableBitmap(PL, PA, 96, 96, PixelFormats.Bgr32, null);
+    double previaHora, videoEm; bool videoAnda; DateTime videoAcerto;
+    void VerCamera(int f)
+    {
+        int e = Camera.Estado; bool liga = Camera.Ligada; if (camera.IsChecked != liga) camera.IsChecked = liga; camera.IsEnabled = f == 0; Ver(previa, liga); Ver(Achar<Image>("previaImagem"), e == 2);
+        if (e != 2) { previaHora = 0; return; }
+        double h = Camera.Previa(previaBuf, PL, PA, previaHora); if (h == previaHora) return; previaHora = h; previaImg.WritePixels(new Int32Rect(0, 0, PL, PA), previaBuf, PL * 4, 0);
+    }
+    void AbrirVideo(Item i)
+    {
+        bool tem = i != null && i.TemVideo; videoAnda = false; videoEm = -1; if (video.Source != null) { video.Close(); video.Source = null; }
+        Achar<RowDefinition>("linhaVideo").Height = tem ? new GridLength(1.4, GridUnitType.Star) : new GridLength(0); Ver(Achar<Border>("lugarVideo"), tem); Ver(video, tem); Ver(Achar<TextBlock>("videoTexto"), false);
+        if (tem) { video.Source = new Uri(i.Video); video.Pause(); }
+    }
+    // O som manda; o video corre atras dele e so e acertado quando se afasta
+    void AcompanharVideo(DateTime ja)
+    {
+        var i = Atual; if (i == null || video.Source == null || !video.IsVisible) return; double alvo = Math.Max(0, onda.Pos / 48000.0 - i.Atraso / 1000.0);
+        if (tocando)
+        {
+            double longe = Math.Abs(video.Position.TotalSeconds - alvo), passou = (ja - videoAcerto).TotalSeconds;
+            if (!videoAnda) { video.Position = TimeSpan.FromSeconds(alvo); video.Play(); videoAnda = true; videoAcerto = ja; }
+            else if (longe > 0.12 && passou > 2 || longe > 0.8 && passou > 0.5) { video.Position = TimeSpan.FromSeconds(alvo + 0.05); videoAcerto = ja; }
+            return;
+        }
+        if (videoAnda) { video.Pause(); videoAnda = false; videoEm = -1; }
+        if (Math.Abs(alvo - videoEm) > 0.02) { video.Position = TimeSpan.FromSeconds(alvo); videoEm = alvo; }
+    }
+
+    // O video final: a imagem da webcam com o som do jeito que esta ajustado
+    void SalvarVideo()
+    {
+        var i = Atual; if (i == null || !i.TemVideo || ocupado || EscutarMic.fase != 0) return;
+        var efeitos = (int[])i.Efeitos.Clone(); int afina = i.Afina, tom = i.Tom, vz = i.Voz, mu = i.Musica, ec = i.Eco, at = i.Atraso; string meio = Path.Combine(i.Pasta, "video-salvando.mp4"), para = i.LivreVideo(), de = i.Video; var texto = Achar<TextBlock>("salvarVideoTexto");
+        ocupado = true; Interlocked.Increment(ref EscutarMic.Salvando); texto.Text = "Salvando…"; int visto = 0;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string e = null;
+            try
+            {
+                Mistura.Fazer(i.Pasta, temporario, vz / 100.0, mu / 100.0, ec / 100.0, at, efeitos, afina, tom);
+                Camera.Juntar(de, temporario, meio, at, delegate(double p) { int q = (int)p; if (q <= visto || q > 99) return; visto = q; Dispatcher.BeginInvoke((Action)delegate { if (ocupado) texto.Text = "Salvando " + q + "%"; }); });
+                File.Move(meio, para);
+            }
+            catch (Exception x) { e = x.HResult == unchecked((int)0x80070070) ? "O disco está cheio. Libere espaço e salve de novo." : "Não deu para salvar o vídeo. Tente de novo."; try { File.Delete(meio); } catch (Exception) { } }
+            try { File.Delete(temporario); } catch (Exception) { }
+            Interlocked.Decrement(ref EscutarMic.Salvando);
+            Dispatcher.BeginInvoke((Action)delegate { ocupado = false; texto.Text = "Salvar vídeo"; if (e != null) { EscutarMic.falha = e; return; } Recado("Vídeo salvo.", "Mostrar", delegate { Explorador(para); }); });
+        });
+    }
+
     // Fechar a janela para a gravacao (salvando) e solta o microfone
     protected override void OnClosing(CancelEventArgs e)
     {
         GuardarPosicao(); relogio.Stop(); Pausar(); GuardarAjustes(); ConfirmarExclusao();
         if (EscutarMic.fase == 1 || EscutarMic.fase == 2) EscutarMic.Pedir(2);
-        EscutarMic.Pedir(4);
+        EscutarMic.Pedir(4); AbrirVideo(null); Camera.Desligar();
         try { File.Delete(temporario); } catch (Exception) { }
         base.OnClosing(e);
     }
@@ -996,7 +1053,7 @@ public class Janela : Window
             string antes = itens.Count > 0 ? itens[0].Pasta : ""; Listar();
             if (itens.Count > 0 && itens[0].Pasta != antes) { lista.SelectedIndex = 0; lista.ScrollIntoView(itens[0]); if (EscutarMic.falha == null) Recado("Gravação salva. Aperte play para ouvir.", null, null); }
         }
-        faseAntes = f;
+        faseAntes = f; VerCamera(f);
         if (f != 0) { Palco(f, ja); return; }
 
         if (ouvir.IsChecked != ligado) ouvir.IsChecked = ligado; Ver(Achar<FrameworkElement>("ouvirMais"), ligado);
@@ -1006,6 +1063,7 @@ public class Janela : Window
             string dt = !quer ? "Microfone livre para ligações e jogos." : EscutarMic.micTrancado || abrindo ? "Só o Karaokê usa o microfone. Ligações e jogos não ouvem você." : "Não deu para reservar o microfone. Desligue e ligue de novo.";
             if (delayTexto.Text != dt) { delayTexto.Text = dt; delayTexto.Foreground = quer ? Pincel.Aviso : Pincel.Fraco; }
         }
+        if (Camera.Falha != null) { EscutarMic.falha = Camera.Falha; Camera.Falha = null; }
         string falha = EscutarMic.falha; if (falha != falhaVista) { falhaVista = falha; if (falha != null) erroTexto.Text = falha; Ver(erro, falha != null); }
 
         if (tocando) { if (toque.Erro != null) { EscutarMic.falha = "A saída de som não abriu. Confira o fone ou a TV e tente de novo."; Pausar(); } else if (toque.Acabou) Pausar(); }
@@ -1015,6 +1073,7 @@ public class Janela : Window
             onda.Pos = ja < buscadoAte ? buscado : tocando ? Math.Max(0, som.Posicao - Toque.NA_FILA) : som.Posicao;
             string t = Onda.Tempo(Math.Min(onda.Pos, Atual != null ? Atual.Quadros : onda.Pos)); if (agora.Text != t) agora.Text = t;
         }
+        AcompanharVideo(ja); Achar<Button>("salvarVideo").IsEnabled = !ocupado && som != null;
         string ic = tocando ? PAUSA : PLAY; if ((string)tocar.Content != ic) { tocar.Content = ic; AutomationProperties.SetName(tocar, tocando ? "Pausar" : "Tocar"); }
         salvar.IsEnabled = !ocupado && Atual != null; Achar<Button>("porCima").IsEnabled = som != null; Ver(Achar<Button>("porCima"), !editor.IsVisible && (!painel.IsVisible || Achar<Border>("lugarOnda").ActualWidth >= 500)); // sem espaco, fica so no menu
         if (ja - sujoDesde > TimeSpan.FromSeconds(0.6) && sujoDesde != DateTime.MaxValue) GuardarAjustes();
@@ -1035,6 +1094,7 @@ public class Janela : Window
         if (EscutarMic.MicVivo) micEm = ja; if (nm > 100) musicaEm = ja; if (nv > 130) vozEm = ja; if (nv > 32100) estourouEm = ja;
         string a = ""; bool grave = false;
         if (ja - micEm > TimeSpan.FromSeconds(0.9)) { a = "O microfone caiu. Reconecte o cabo USB: a música segue gravando e sua voz volta sozinha."; grave = true; }
+        else if (Camera.Falha != null) { a = "A câmera parou. A música e sua voz seguem gravando."; grave = true; }
         else if (ja - estourouEm < TimeSpan.FromSeconds(3)) a = "Sua voz está estourando. Afaste-se um pouco do microfone.";
         else if (!EscutarMic.PorCima && ja - musicaEm > TimeSpan.FromSeconds(4)) a = "Pode soltar a música. Ainda não ouvi nada do PC.";
         else if (ja - vozEm > TimeSpan.FromSeconds(12)) a = "Não estou ouvindo sua voz. O microfone está ligado?";
@@ -1062,7 +1122,7 @@ public class Janela : Window
     // Carrega a gravacao escolhida e desenha a onda
     void Abrir()
     {
-        var i = Atual; Pausar(); GuardarAjustes(); FecharEditor(); som = null; tocarAoAbrir = false; buscadoAte = DateTime.MinValue; agora.Text = "0:00"; onda.Limpar("Abrindo…");
+        var i = Atual; Pausar(); GuardarAjustes(); FecharEditor(); AbrirVideo(i); som = null; tocarAoAbrir = false; buscadoAte = DateTime.MinValue; agora.Text = "0:00"; onda.Limpar("Abrindo…");
         if (i == null) return;
         carregando = true; mVoz.Value = i.Voz; mMusica.Value = i.Musica; mEco.Value = i.Eco; mAtraso.Value = i.Atraso; for (int k = 0; k < Estudio.QTD; k++) mE[k].Value = i.Efeitos[k]; mAfina.Value = i.Afina; carregando = false;
         Numeros(); VerTom(); Cabecalho(); onda.Volumes(i.Voz / 100.0, i.Musica / 100.0); Achar<TextBlock>("fim").Text = " / " + Onda.Tempo(i.Quadros);
@@ -1217,6 +1277,7 @@ public class Janela : Window
         Dispatcher.BeginInvoke(DispatcherPriority.Input, (Action)delegate { if (!EscutarMic.Teste) editor.Focus(); editor.SelectAll(); });
     }
     void FecharEditor() { if (!editor.IsVisible && editor.Visibility != Visibility.Visible) return; Ver(editor, false); Ver(nome, true); Achar<TextBlock>("renomearIcone").Text = ((char)0xE70F).ToString(); Cabecalho(); if (!EscutarMic.Teste) onda.Focus(); }
+    static void MoverPasta(string de, string para) { for (int k = 0; ; k++) try { Directory.Move(de, para); return; } catch (IOException) { if (k == 20) throw; Thread.Sleep(50); } } // o Windows demora um instante para soltar o video
     void ErroNome(string t) { var x = Achar<TextBlock>("info"); x.Text = t; x.Foreground = Pincel.Aviso; }
     void Nomear()
     {
@@ -1228,8 +1289,8 @@ public class Janela : Window
         if (Directory.Exists(para) && !soLetras) { ErroNome("Já existe uma gravação com esse nome. Que tal “" + n + " 2”?"); return; }
         try
         {
-            GuardarAjustes(); string baseAntes = i.Base;
-            if (soLetras) { string meio = i.Pasta + " ~"; Directory.Move(i.Pasta, meio); Directory.Move(meio, para); } else Directory.Move(i.Pasta, para);
+            GuardarAjustes(); string baseAntes = i.Base; AbrirVideo(null); // o video aberto prenderia a pasta
+            if (soLetras) { string meio = i.Pasta + " ~"; MoverPasta(i.Pasta, meio); Directory.Move(meio, para); } else MoverPasta(i.Pasta, para);
             i.Pasta = para; i.Nome = n; i.SemNome = false;
             foreach (var v in i.Mp3s) // o nome novo vale para todos; o numero da versao fica
             {
@@ -1237,9 +1298,10 @@ public class Janela : Window
                 var r = System.Text.RegularExpressions.Regex.Match(arq, @"^(.*?)( \(\d+\))?$"); bool nosso = i.Mp3s.Count == 1 || r.Groups[1].Value.Equals(baseAntes, StringComparison.OrdinalIgnoreCase) || arq.Equals(baseAntes, StringComparison.OrdinalIgnoreCase); if (!nosso) continue;
                 string novo = Path.Combine(para, n + (arq.Equals(baseAntes, StringComparison.OrdinalIgnoreCase) ? "" : r.Groups[2].Value) + ".mp3"); try { if (!de.Equals(novo, StringComparison.OrdinalIgnoreCase)) { File.Move(de, novo); v.Arq = novo; } } catch (IOException) { }
             }
+            foreach (string v4 in Directory.GetFiles(para, "*.mp4")) { string a4 = Path.GetFileNameWithoutExtension(v4); if (baseAntes != "" && a4.StartsWith(baseAntes, StringComparison.OrdinalIgnoreCase) && Path.GetFileName(v4) != Camera.PRONTO) try { File.Move(v4, Path.Combine(para, n + a4.Substring(baseAntes.Length) + ".mp4")); } catch (IOException) { } }
             i.Guardar();
-            i.Resumir(); FecharEditor();
+            i.Resumir(); FecharEditor(); AbrirVideo(i);
         }
-        catch (Exception) { ErroNome("Esse nome não deu certo. Tente outro, ou feche programas que estejam usando a gravação."); }
+        catch (Exception) { AbrirVideo(i); ErroNome("Esse nome não deu certo. Tente outro, ou feche programas que estejam usando a gravação."); }
     }
 }

@@ -314,7 +314,7 @@ class Gravador
     volatile int taxaMic;
     Thread fio;
     public readonly ManualResetEvent iniciou = new ManualResetEvent(false);
-    public string pasta, erro;
+    public string pasta, erro; public double zero, segundos; // zero: hora do PC em que voz e musica comecam
 
     // Chamado pela linha de audio: so copia para a memoria
     public void Voz(float[] a, int n, int canais, int taxa, ulong qpc)
@@ -399,7 +399,7 @@ class Gravador
             Cabecalho(mus.arq, 2, 0);
 
             if (pc != null) Ok(pc.Start(), "iniciar som do PC");
-            voz.t0 = mus.t0 = Agora();
+            voz.t0 = mus.t0 = zero = Agora();
             iniciou.Set();
             var a = new short[48000 * 2]; var v = new short[TAM];
             double falhaEm = EscutarMic.Teste ? EscutarMic.Numero("KARAOKE_FALHA_DISCO") : 0, ultimoDisco = Agora();
@@ -448,7 +448,7 @@ class Gravador
         try
         {
             if (pc != null) pc.Stop();
-            if (mus != null) { Cabecalho(mus.arq, 2, mus.quadros); mus.arq.Dispose(); }
+            if (mus != null) { segundos = mus.quadros / 48000.0; Cabecalho(mus.arq, 2, mus.quadros); mus.arq.Dispose(); }
             double p = 1;
             if (voz != null)
             {
@@ -902,8 +902,9 @@ public static partial class EscutarMic
 
     static void ComecarGravacao(Func<short[]> preparar)
     {
-        try { if (new DriveInfo(Path.GetPathRoot(PastaKaraoke())).AvailableFreeSpace < 200L << 20) { falha = Explicar("0x80070070"); throw new IOException("disco"); } } catch (ArgumentException) { }
+        try { if (new DriveInfo(Path.GetPathRoot(PastaKaraoke())).AvailableFreeSpace < (Camera.Ligada ? 1000L : 200L) << 20) { falha = Explicar("0x80070070"); throw new IOException("disco"); } } catch (ArgumentException) { }
         PorCima = preparar != null; fase = 1; falha = null;
+        if (Camera.Ligada && !Camera.Pronta()) { fase = 0; falha = Camera.Falha ?? "A câmera não respondeu. Desligue e ligue de novo."; Camera.Falha = null; throw new Exception("camera"); }
         short[] fundo = null;
         if (preparar != null)
             try { fundo = preparar(); if (fundo.Length == 0) throw new Exception("vazia"); }
@@ -918,6 +919,7 @@ public static partial class EscutarMic
         g.Comecar();
         gravador = g;
         if (!g.iniciou.WaitOne(8000)) { gravador = null; g.Terminar(); micGravacao = null; if (ligouParaGravar) Desligar(); fase = 0; falha = Explicar(g.erro); throw new Exception("gravador"); }
+        if (Camera.Estado == 2) Camera.Filmar(g.pasta, g.zero);
         inicioGravacao = System.Diagnostics.Stopwatch.GetTimestamp();
         fase = 2;
     }
@@ -925,10 +927,11 @@ public static partial class EscutarMic
     static void PararGravacao()
     {
         var g = gravador;
-        fase = 3;
-        bool ok = g.Terminar();
+        fase = 3; Camera.Segurar();
+        bool ok = g.Terminar(), filmou = Camera.PararFilme(g.segundos + 1.2); // 1,2 s a mais: o fim do eco
         gravador = null; micGravacao = null; mudo = false;
         if (!ok) falha = "A gravação parou antes da hora. " + Explicar(g.erro) + (g.pasta != null && File.Exists(Path.Combine(g.pasta, "voz.wav")) ? " O que você cantou até ali está salvo." : "");
+        if (ok && !filmou) falha = "O vídeo não deu certo, mas o som está salvo.";
         if (ok) { bipe = 440; Thread.Sleep(300); } else MessageBeep(0x10);
         if (ligouParaGravar && ligado) Desligar();
         fase = 0;

@@ -169,15 +169,19 @@
     <ListBox Grid.Row="1" x:Name="lista" FocusVisualStyle="{x:Null}" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,-10,0" Foreground="{StaticResource Texto}" ItemContainerStyle="{StaticResource Linha}" ItemTemplate="{StaticResource Gravacao}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Suas gravações">
       <ListBox.Template><ControlTemplate TargetType="ListBox"><ScrollViewer Focusable="False" VerticalScrollBarVisibility="Visible"><ItemsPresenter/></ScrollViewer></ControlTemplate></ListBox.Template>
     </ListBox>
-    <StackPanel x:Name="ouvirMais" Grid.Row="2" Visibility="Collapsed" Margin="10,10,4,0">
+    <StackPanel Grid.Row="2">
+    <Border x:Name="previa" Visibility="Collapsed" Height="133" Margin="0,10,0,0" Background="#1B1B1B" CornerRadius="6"><Grid><TextBlock x:Name="previaTexto" Text="Abrindo a câmera…" FontSize="13" Foreground="{StaticResource Fraco}" HorizontalAlignment="Center" VerticalAlignment="Center"/><Image x:Name="previaImagem" Stretch="Uniform" AutomationProperties.Name="Sua câmera"/></Grid></Border>
+    <CheckBox x:Name="camera" Style="{StaticResource Chave}" Content="Gravar vídeo" HorizontalAlignment="Left" Margin="10,8,0,0" ToolTip="Liga a webcam e grava sua imagem junto" AutomationProperties.Name="Gravar vídeo com a webcam"/>
+    <StackPanel x:Name="ouvirMais" Visibility="Collapsed" Margin="10,10,4,0">
       <Grid><TextBlock Text="Volume no fone"/><TextBlock x:Name="volumeN" Foreground="{StaticResource Fraco}" HorizontalAlignment="Right"/></Grid>
       <Slider x:Name="volume" Style="{StaticResource Regua}" Maximum="200" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Volume da minha voz no fone"/>
       <CheckBox x:Name="menorDelay" Style="{StaticResource Chave}" Content="Menor delay" Margin="0,2,0,0" AutomationProperties.Name="Menor delay"/>
       <TextBlock x:Name="delayTexto" Foreground="{StaticResource Fraco}" FontSize="12" TextWrapping="Wrap" Height="34"/>
     </StackPanel>
-    <StackPanel x:Name="palcoMais" Grid.Row="2" Visibility="Collapsed" Margin="10,10,4,0">
+    <StackPanel x:Name="palcoMais" Visibility="Collapsed" Margin="10,10,4,0">
       <Grid><TextBlock Text="Volume no fone"/><TextBlock Text="{Binding Value, ElementName=palcoVolume, StringFormat={}{0:0}%}" Foreground="{StaticResource Fraco}" HorizontalAlignment="Right"/></Grid>
       <Slider x:Name="palcoVolume" Style="{StaticResource Regua}" Maximum="200" TickFrequency="5" SmallChange="5" LargeChange="20" AutomationProperties.Name="Volume da minha voz no fone durante a gravação"/>
+    </StackPanel>
     </StackPanel>
   </Grid>
 
@@ -192,7 +196,7 @@
         <Grid x:Name="detalhe">
           <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <Grid Margin="24,44,24,12">
-            <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="Auto"/><RowDefinition x:Name="linhaVideo" Height="0"/><RowDefinition/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Grid HorizontalAlignment="Left"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
               <TextBlock x:Name="nome" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Background="Transparent"/>
               <TextBox x:Name="editor" Visibility="Collapsed" Width="340" MaxLength="80" FontSize="18" FontWeight="SemiBold" Background="#1E1E1E" Foreground="White" CaretBrush="White" SelectionBrush="{StaticResource Vermelho}" BorderThickness="0" Height="38" Padding="6,0" VerticalContentAlignment="Center" AutomationProperties.Name="Nome da música"><TextBox.Template><ControlTemplate TargetType="TextBox"><Border Background="{TemplateBinding Background}" BorderBrush="{StaticResource Vivo}" BorderThickness="0,0,0,2" CornerRadius="4"><ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/></Border></ControlTemplate></TextBox.Template></TextBox>
@@ -205,7 +209,13 @@
               <Button x:Name="mais" Style="{StaticResource Icone}" Content="&#xE712;" ToolTip="Mais opções" AutomationProperties.Name="Mais opções"/>
             </StackPanel>
             <TextBlock x:Name="info" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-            <Border x:Name="lugarOnda" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,16,0,0"/>
+            <Border x:Name="lugarVideo" Grid.Row="2" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,16,0,0" Background="#1B1B1B" CornerRadius="6">
+              <Grid><TextBlock x:Name="videoTexto" Visibility="Collapsed" Text="Não deu para mostrar o vídeo aqui, mas dá para salvar." Foreground="{StaticResource Fraco}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <MediaElement x:Name="video" LoadedBehavior="Manual" UnloadedBehavior="Manual" ScrubbingEnabled="True" IsMuted="True" Stretch="Uniform" AutomationProperties.Name="Vídeo da gravação"/>
+                <Button x:Name="salvarVideo" Style="{StaticResource Botao}" Background="#E0323232" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10" ToolTip="Junta o vídeo com o som do jeito que está ajustado" AutomationProperties.Name="Salvar vídeo"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE714;" FontFamily="{StaticResource Icones}" FontSize="16" VerticalAlignment="Center"/><TextBlock x:Name="salvarVideoTexto" Text="Salvar vídeo" Margin="9,0,0,0"/></StackPanel></Button>
+              </Grid>
+            </Border>
+            <Border x:Name="lugarOnda" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,16,0,0"/>
           </Grid>
 
           <Border x:Name="painel" Grid.Column="1" Visibility="Collapsed" Width="332" Margin="0,44,12,12" Background="#2F2F2F" BorderBrush="{StaticResource Borda}" BorderThickness="1" CornerRadius="8">
