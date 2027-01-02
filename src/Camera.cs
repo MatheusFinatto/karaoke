@@ -158,7 +158,7 @@ public static class Camera
             bool aberta = captura != null || falsa != null;
             if (quer && !aberta)
             {
-                try { primeira.Reset(); if (EscutarMic.Teste) AbrirFalsa(); else Abrir(); if (!primeira.WaitOne(8000)) throw new TimeoutException(); if (quer) Estado = 2; }
+                try { primeira.Reset(); if (EscutarMic.Teste && Environment.GetEnvironmentVariable("KARAOKE_CAMERA") != "real") AbrirFalsa(); else Abrir(); if (!primeira.WaitOne(8000)) throw new TimeoutException(); if (quer) Estado = 2; }
                 catch (Exception e) { Fechar(); quer = false; Estado = 0; Falha = Explicar(e); }
             }
             else if (!quer && aberta) Fechar();

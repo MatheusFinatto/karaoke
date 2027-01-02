@@ -24,7 +24,7 @@ powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-delay'
 
 - Rodam em paralelo, com gravações falsas e numa área de trabalho separada. O resultado de cada um fica em `testes\saida-<nome>.txt`.
 - `t-gravar`, `t-cima`, `t-cima-queda`, `t-video`, `t-video-queda` e `t-delay` usam o microfone de verdade. O `t-delay` tranca o mic por alguns segundos: rode sozinho e nunca durante uma ligação ou gravação.
-- Os testes de vídeo usam uma câmera falsa (`KARAOKE_CAMERA=falsa`) e nunca abrem a webcam.
+- Os testes de vídeo usam uma câmera falsa (`KARAOKE_CAMERA=falsa`) e nunca abrem a webcam. Só o `t-video-real.ps1` abre a de verdade: peça antes e rode direto, sem o `isolado.ps1`.
 - A área separada não serve para medir fluidez nem arrastar com o mouse.
 
 ## Código
