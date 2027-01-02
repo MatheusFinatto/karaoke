@@ -43,7 +43,18 @@ class Filme
     readonly Queue<Parte> fila = new Queue<Parte>(); readonly object trava = new object(); readonly double t0; readonly string arq;
     MediaStreamSourceSampleRequest pedido; MediaStreamSourceSampleRequestDeferral espera; bool fim; double ultimoT = -1; Quadro ultimo; Thread fio; MediaStreamSource fonte;
     public volatile string Erro; public volatile bool Parado; public int Feitos, Pulados;
-    public Filme(string arquivo, double zero) { arq = arquivo; t0 = zero; }
+    readonly double megabits; public Filme(string arquivo, double zero, double mb = 10) { arq = arquivo; t0 = zero; megabits = mb; }
+
+    // Sem pressa: espera abrir vaga em vez de pular imagem
+    public void Esperando(Quadro q, double t)
+    {
+        while (true)
+        {
+            lock (trava) { if (Erro != null) throw new Exception(Erro); if (fila.Count < 20) { if (fonte == null) { Abrir(q.L, q.A); t = 0; } Juntar(q, t); break; } }
+            Thread.Sleep(2);
+        }
+        Servir();
+    }
 
     public void Por(Quadro q)
     {
@@ -96,7 +107,7 @@ class Filme
                 using (var saida = WinRt.Esperar(f.OpenAsync(FileAccessMode.ReadWrite)))
                 {
                     var tr = new MediaTranscoder { HardwareAccelerationEnabled = true };
-                    var pronto = WinRt.Esperar(tr.PrepareMediaStreamSourceTranscodeAsync(fonte, saida, WinRt.Perfil(l, a, 10, false)));
+                    var pronto = WinRt.Esperar(tr.PrepareMediaStreamSourceTranscodeAsync(fonte, saida, WinRt.Perfil(l, a, megabits, false)));
                     if (!pronto.CanTranscode) throw new Exception("video: " + pronto.FailureReason);
                     WinRt.Esperar(pronto.TranscodeAsync(), null);
                 }
@@ -132,7 +143,7 @@ static class WinRt
     }
     public static MediaEncodingProfile Perfil(int l, int a, double megabits, bool som)
     {
-        var p = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD720p); double f = Math.Max(0.4, Math.Min(2, l * a / 921600.0));
+        var p = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD720p); double f = Math.Max(0.4, Math.Min(2, Math.Pow(l * a / 921600.0, 0.6)));
         p.Video.Width = (uint)l; p.Video.Height = (uint)a; p.Video.FrameRate.Numerator = 30; p.Video.FrameRate.Denominator = 1; p.Video.PixelAspectRatio.Numerator = p.Video.PixelAspectRatio.Denominator = 1; p.Video.Bitrate = (uint)(megabits * f * 1e6);
         if (som) p.Audio = AudioEncodingProperties.CreateAac(48000, 2, 192000); else p.Audio = null;
         return p;
@@ -316,14 +327,17 @@ public static class Camera
         var clipe = WinRt.Esperar(MediaClip.CreateFromFileAsync(WinRt.Esperar(StorageFile.GetFileFromPathAsync(video))));
         var som = WinRt.Esperar(BackgroundAudioTrack.CreateFromFileAsync(WinRt.Esperar(StorageFile.GetFileFromPathAsync(wav))));
         var tudo = new MediaComposition(); double dura = clipe.OriginalDuration.TotalSeconds, semImagem = 0; int n = cortes == null ? 1 : cortes.De.Length; bool fim = cortes != null && cortes.FimCortado;
+        double tudoMs = 0;
         for (int k = 0; k < n; k++)
         {
             double a = (cortes == null ? 0 : cortes.De[k] / 48000.0) - atraso / 1000.0, b = k == n - 1 && !fim ? dura : Math.Min(dura, cortes.Ate[k] / 48000.0 - atraso / 1000.0);
             if (a < 0) { double q = Math.Min(0, b) - a; semImagem += q; a += q; } // a imagem ainda nao comecou: o som comeca junto com ela
             if (b - a < 0.02) continue;
-            var c = clipe.Clone(); c.TrimTimeFromStart = TimeSpan.FromSeconds(a); c.TrimTimeFromEnd = TimeSpan.FromSeconds(Math.Max(0, dura - b)); tudo.Clips.Add(c);
+            var c = clipe.Clone(); c.TrimTimeFromStart = TimeSpan.FromSeconds(a); c.TrimTimeFromEnd = TimeSpan.FromSeconds(Math.Max(0, dura - b)); tudo.Clips.Add(c); tudoMs += b - a;
         }
-        if (fim) tudo.Clips.Add(MediaClip.CreateFromColor(new Windows.UI.Color { A = 255 }, TimeSpan.FromSeconds(1.2))); // tela preta enquanto o eco termina, sem mostrar o que foi cortado
+        var preto = new Windows.UI.Color { A = 255 }; if (tudo.Clips.Count == 0) throw new Exception("sem imagem nesse trecho");
+        if (semImagem > 0.45) { tudo.Clips.Insert(0, MediaClip.CreateFromColor(preto, TimeSpan.FromSeconds(semImagem))); tudoMs += semImagem; semImagem = 0; } // imagem bem mais tarde: nao perde o comeco da musica
+        double falta = som.OriginalDuration.TotalSeconds - semImagem - tudoMs; if (falta > 0.25 || fim) tudo.Clips.Add(MediaClip.CreateFromColor(preto, TimeSpan.FromSeconds(Math.Max(0.1, falta)))); // tela preta enquanto o eco termina, sem mostrar o que foi cortado
         som.TrimTimeFromStart = TimeSpan.FromSeconds(semImagem); tudo.BackgroundAudioTracks.Add(som);
         var v = clipe.GetVideoEncodingProperties(); File.WriteAllBytes(saida, new byte[0]);
         var op = tudo.RenderToFileAsync(WinRt.Esperar(StorageFile.GetFileFromPathAsync(saida)), MediaTrimmingPreference.Precise, WinRt.Perfil((int)v.Width, (int)v.Height, 8, true));

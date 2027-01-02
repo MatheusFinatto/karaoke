@@ -812,7 +812,7 @@ class Onda : FrameworkElement
             for (int q = 0; q < seg; q += passo)
             {
                 var t = Pincel.Escrever(this, Tempo(q * 48000L), Pincel.Miudo, 12, Pincel.Fraco); double x = LADO + (w - 2 * LADO) * q * 48000.0 / total;
-                if (x + t.Width / 2 < w - LADO - ultimo.Width - 14) r.DrawText(t, new Point(q == 0 ? LADO : x - t.Width / 2, 0));
+                if (x + t.Width / 2 < w - LADO - ultimo.Width - 14 && Tempo(q * 48000L) != Tempo(total - 57600)) r.DrawText(t, new Point(q == 0 ? LADO : x - t.Width / 2, 0));
             }
         }
         using (var l = linha.RenderOpen()) l.DrawRectangle(Pincel.Mira, null, new Rect(0, topo, 1, baixo - topo));
@@ -854,7 +854,7 @@ public class Item : INotifyPropertyChanged
     public string Livre() { for (int k = 1; ; k++) { string q = Path.Combine(Pasta, Base + (k == 1 ? "" : " (" + k + ")") + ".mp3"); if (!File.Exists(q)) return q; } }
     public string LivreVideo() { for (int k = 1; ; k++) { string q = Path.Combine(Pasta, Base + (k == 1 ? "" : " (" + k + ")") + ".mp4"); if (!File.Exists(q)) return q; } }
     public string Video { get { return Path.Combine(Pasta, Camera.PRONTO); } } public bool TemVideo { get { return File.Exists(Video); } }
-    public string Pasta; public bool SemNome; public DateTime Data; public long Quadros;
+    public Imagem Imagem = new Imagem(); public string Pasta; public bool SemNome; public DateTime Data; public long Quadros;
     public int Voz = 100, Musica = 100, Eco = 25, Atraso; public int Afina, Tom = -1; public int[] Efeitos = (int[])Estudio.Padrao.Clone();
     Cortes cortes; public Cortes Cortes { get { return cortes; } set { cortes = value; Quadros = value.Dur; Avisar("Duracao"); } }
     string nome = "", info = "";
@@ -895,9 +895,9 @@ public class Item : INotifyPropertyChanged
             for (int k = 2; k < a.Length; k++) { var c = a[k].Split('\t'); if (c.Length != 2) continue; string arq = Path.Combine(pasta, c[0]); if (File.Exists(arq)) i.Fez(arq, c[1] == "" ? null : Atualizar(c[1])); }
         }
         catch (Exception) { } // ainda sem ajustes guardados
-        i.Resumir(); return i;
+        i.Imagem = Imagem.Abrir(pasta); i.Resumir(); return i;
     }
-    public void Guardar() { try { string t = Ajustes + "\r\n" + (Mp3s.Count > 0 ? Mp3s[Mp3s.Count - 1].Com : "") + "\r\n"; if (Mp3s.Count > 1) foreach (var v in Mp3s) t += Path.GetFileName(v.Arq) + "\t" + v.Com + "\r\n"; File.WriteAllText(Path.Combine(Pasta, "ajustes.txt"), t); } catch (Exception) { } }
+    public void Guardar() { try { string t = Ajustes + "\r\n" + (Mp3s.Count > 0 ? Mp3s[Mp3s.Count - 1].Com : "") + "\r\n"; if (Mp3s.Count > 1) foreach (var v in Mp3s) t += Path.GetFileName(v.Arq) + "\t" + v.Com + "\r\n"; File.WriteAllText(Path.Combine(Pasta, "ajustes.txt"), t); } catch (Exception) { } Imagem.Guardar(Pasta); }
 }
 
 public class Janela : Window
@@ -987,7 +987,7 @@ public class Janela : Window
         Achar<Button>("sugestao").Click += delegate { Efeitos(Estudio.Sugestao); };
         foreach (var r in new[] { mVoz, mMusica, mEco, mAtraso, volume, palcoVolume }) r.Loaded += PrepararRegua;
         Achar<Button>("parar").ToolTip = EscutarMic.DicaParar;
-        Achar<Button>("restaurar").Click += delegate { Restaurar(); };
+        Achar<Button>("restaurar").Click += delegate { if (abaVideo) RestaurarImagem(); else Restaurar(); };
         salvar.Click += delegate { Salvar(); };
         Achar<Button>("renomear").Click += delegate { if (editor.IsVisible) Nomear(); else Renomear(); };
         editor.KeyDown += delegate(object o, KeyEventArgs e) { if (e.Key == Key.Enter) { e.Handled = true; Nomear(); } else if (e.Key == Key.Escape) { e.Handled = true; FecharEditor(); } };
@@ -996,7 +996,7 @@ public class Janela : Window
 
         Mesa.Rolagem(Achar<ScrollViewer>("rolagem")); Mesa.Ligar(mVoz, 100); Mesa.Ligar(mMusica, 100); Mesa.Ligar(mEco, 25); Mesa.Ligar(mAtraso, 0); Mesa.Ligar(mAfina, 0); for (int k = 0; k < Estudio.QTD; k++) Mesa.Ligar(mE[k], Estudio.Padrao[k]);
         Digitar(mVoz, "nVoz"); Digitar(mMusica, "nMusica"); Digitar(mEco, "nEco"); Digitar(mAtraso, "nAtraso"); Digitar(mAfina, "nAfina"); for (int k = 0; k < Estudio.QTD; k++) Digitar(mE[k], "nE" + k);
-        PreviewKeyDown += Teclas;
+        PrepararImagem(); Aba(false); PreviewKeyDown += Teclas;
         // Depois de clicar com o mouse, o espaco volta a ser tocar e pausar
         AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(delegate(object o, RoutedEventArgs e) { if (digitando != null && digitandoEm != e.OriginalSource) digitando(true); if (InputManager.Current.MostRecentInputDevice is MouseDevice && !editor.IsVisible && digitando == null) onda.Focus(); }), true);
         SizeChanged += delegate { Escalar(); }; SourceInitialized += delegate { Escurecer(); Encaixar(); };
@@ -1132,12 +1132,66 @@ public class Janela : Window
     {
         bool tem = i != null && i.TemVideo; videoAnda = false; videoEm = -1; if (video.Source != null) { video.Close(); video.Source = null; }
         Achar<RowDefinition>("linhaVideo").Height = tem ? new GridLength(1.4, GridUnitType.Star) : new GridLength(0); Ver(Achar<Border>("lugarVideo"), tem); Ver(Achar<Button>("salvarVideo"), tem); Ver(video, tem); Ver(Achar<TextBlock>("videoTexto"), false);
-        if (tem) { video.Source = new Uri(i.Video); video.Pause(); }
+        if (tem) { vL = 1280; vA = 720; video.Source = new Uri(i.Video); video.Pause(); MostrarImagem(); Enquadrar(); } else if (abaVideo) Aba(false);
+        Ver(Achar<FrameworkElement>("abas"), tem); Ver(Achar<FrameworkElement>("painelTitulo"), !tem);
     }
+    // Ajustes da imagem: a tela mostra na hora, com a placa de video; o arquivo so e refeito ao salvar
+    bool abaVideo; double vL = 1280, vA = 720; readonly Slider[] mV = new Slider[Imagem.QTD]; CheckBox espelhar; FrameworkElement quadro; Tinte tinte; Point puxaDe; bool puxando;
+    void PrepararImagem()
+    {
+        quadro = Achar<FrameworkElement>("quadro"); espelhar = Achar<CheckBox>("espelhar"); var lugar = Achar<Border>("lugarVideo"); lugar.SizeChanged += delegate { Enquadrar(); };
+        video.MediaOpened += delegate { if (video.NaturalVideoWidth > 0) { vL = video.NaturalVideoWidth; vA = video.NaturalVideoHeight; Enquadrar(); } };
+        for (int k = 0; k < Imagem.QTD; k++) { mV[k] = Achar<Slider>("mV" + k); mV[k].ValueChanged += delegate { MudouImagem(); }; mV[k].Loaded += PrepararRegua; Explicar("iV" + k, Imagem.Nomes[k], Imagem.Explica[k]); Digitar(mV[k], "nV" + k); Mesa.Ligar(mV[k], Imagem.Padrao[k]); }
+        espelhar.Checked += delegate { MudouImagem(); }; espelhar.Unchecked += delegate { MudouImagem(); };
+        var m = new ContextMenu { Style = (Style)raiz.FindResource("Menu") }; for (int k = 0; k < Imagem.Formatos.Length; k++) { int q = k; Menu(m, Imagem.Formatos[k], delegate { var i = Atual; if (i == null) return; i.Imagem.Formato = q; MostrarImagem(); MudouImagem(); }); }
+        Achar<Button>("formato").Click += delegate { m.PlacementTarget = Achar<Button>("formato"); m.Placement = PlacementMode.Bottom; AbrirMenu(m); };
+        Achar<Button>("abaSom").Click += delegate { Aba(false); }; Achar<Button>("abaVideo").Click += delegate { Aba(true); };
+        // arrastar o video move o enquadramento; a rodinha aproxima. So com os ajustes de video abertos
+        lugar.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { if (!Editando) return; puxaDe = e.GetPosition(lugar); puxando = lugar.CaptureMouse(); e.Handled = true; };
+        lugar.MouseMove += delegate(object o, MouseEventArgs e)
+        {
+            var i = Atual; lugar.Cursor = Editando ? Cursors.SizeAll : null; lugar.ToolTip = Editando && !puxando ? "Arraste para enquadrar. A rodinha do mouse aproxima." : null; if (!puxando || i == null || quadro.ActualWidth < 1) return; var p = e.GetPosition(lugar); var r = i.Imagem.Recorte(vL, vA); double s = r.Width / quadro.ActualWidth, fx = (vL - r.Width) / 2, fy = (vA - r.Height) / 2;
+            double dx = (p.X - puxaDe.X) * s * (i.Imagem.Espelho ? 1 : -1), dy = (p.Y - puxaDe.Y) * s; if (fx > 1 && Math.Abs(dx / fx * 100) >= 1) { mV[Imagem.LADOS].Value += Math.Round(dx / fx * 100); puxaDe.X = p.X; } if (fy > 1 && Math.Abs(dy / fy * 100) >= 1) { mV[Imagem.ALTURA].Value += Math.Round(dy / fy * 100); puxaDe.Y = p.Y; }
+        };
+        lugar.MouseLeftButtonUp += delegate { if (puxando) lugar.ReleaseMouseCapture(); }; lugar.LostMouseCapture += delegate { puxando = false; };
+        lugar.MouseWheel += delegate(object o, MouseWheelEventArgs e) { if (!Editando) return; mV[Imagem.ZOOM].Value += e.Delta > 0 ? 5 : -5; e.Handled = true; };
+    }
+    bool Editando { get { return abaVideo && painel.IsVisible && video.IsVisible; } }
+    void Aba(bool v)
+    {
+        abaVideo = v; Ver(Achar<FrameworkElement>("ajustesSom"), !v); Ver(Achar<FrameworkElement>("ajustesVideo"), v); Achar<FrameworkElement>("abaSomMarca").Opacity = v ? 0 : 1; Achar<FrameworkElement>("abaVideoMarca").Opacity = v ? 1 : 0;
+        Achar<Button>("abaSom").Foreground = v ? Pincel.Fraco : Pincel.Texto; Achar<Button>("abaVideo").Foreground = v ? Pincel.Texto : Pincel.Fraco; AutomationProperties.SetItemStatus(Achar<Button>("abaVideo"), v ? "Aberto" : ""); AutomationProperties.SetItemStatus(Achar<Button>("abaSom"), v ? "" : "Aberto"); Achar<ScrollViewer>("rolagem").ScrollToTop();
+    }
+    void MostrarImagem()
+    {
+        var i = Atual; if (i == null) return; bool antes = carregando; carregando = true; for (int k = 0; k < Imagem.QTD; k++) mV[k].Value = i.Imagem.V[k]; espelhar.IsChecked = i.Imagem.Espelho; carregando = antes; NumerosImagem(i);
+    }
+    void NumerosImagem(Item i)
+    {
+        for (int k = 0; k < Imagem.QTD; k++) { int v = i.Imagem.V[k]; Achar<TextBlock>("nV" + k).Text = (k != Imagem.ZOOM && v > 0 ? "+" : v < 0 ? "−" : "") + Math.Abs(v) + (k == Imagem.ATRASO ? " ms" : "%"); }
+        Achar<TextBlock>("formatoTexto").Text = Imagem.Formatos[i.Imagem.Formato]; var r = i.Imagem.Recorte(vL, vA); mV[Imagem.LADOS].IsEnabled = vL - r.Width > 1; mV[Imagem.ALTURA].IsEnabled = vA - r.Height > 1;
+    }
+    void MudouImagem()
+    {
+        var i = Atual; if (carregando || i == null) return; for (int k = 0; k < Imagem.QTD; k++) i.Imagem.V[k] = (int)Math.Round(mV[k].Value); i.Imagem.Espelho = espelhar.IsChecked == true;
+        if (recado.IsVisible && pendente == null) FecharRecado(); NumerosImagem(i); Enquadrar(); sujo = i; sujoDesde = DateTime.Now;
+    }
+    void Enquadrar()
+    {
+        var i = Atual; var lugar = Achar<Border>("lugarVideo"); if (i == null || !i.TemVideo || lugar.ActualWidth < 10 || lugar.ActualHeight < 10) return; var m = i.Imagem; double p = m.Proporcao(vL, vA), w = Math.Min(lugar.ActualWidth, lugar.ActualHeight * p), h = w / p; var r = m.Recorte(vL, vA); double s = w / r.Width;
+        quadro.Width = w; quadro.Height = h; video.Width = vL * s; video.Height = vA * s; Canvas.SetLeft(video, -r.X * s); Canvas.SetTop(video, -r.Y * s); quadro.RenderTransform = m.Espelho ? new ScaleTransform(-1, 1) : Transform.Identity;
+        if (!m.MudaCor) { video.Effect = null; return; }
+        try { if (tinte == null) tinte = Tinte.Novo(); tinte.Por(m); if (video.Effect != tinte) video.Effect = tinte; } catch (Exception) { } // sem a previa das cores, o arquivo salvo sai certo do mesmo jeito
+    }
+    void RestaurarImagem()
+    {
+        var i = Atual; if (i == null) return; ConfirmarExclusao(); var era = i.Imagem; i.Imagem = new Imagem(); MostrarImagem(); MudouImagem(); Recado("Ajustes do vídeo restaurados.", "Desfazer", delegate { if (Atual != i) return; i.Imagem = era; MostrarImagem(); MudouImagem(); });
+    }
+
     // O som manda; o video corre atras dele e so e acertado quando se afasta
     void AcompanharVideo(DateTime ja)
     {
-        var i = Atual; if (i == null || video.Source == null || !video.IsVisible) return; double alvo = Math.Max(0, i.Cortes.Original(onda.Pos) / 48000.0 - i.Atraso / 1000.0); int peca = i.Cortes.Peca(onda.Pos);
+        var i = Atual; if (i == null || video.Source == null || !video.IsVisible) return; double alvo = Math.Max(0, i.Cortes.Original(onda.Pos) / 48000.0 - (i.Atraso + i.Imagem.V[Imagem.ATRASO]) / 1000.0); int peca = i.Cortes.Peca(onda.Pos);
         if (tocando)
         {
             double longe = Math.Abs(video.Position.TotalSeconds - alvo), passou = (ja - videoAcerto).TotalSeconds;
@@ -1154,21 +1208,23 @@ public class Janela : Window
     void SalvarVideo()
     {
         var i = Atual; if (i == null || !i.TemVideo || ocupado || EscutarMic.fase != 0) return;
-        var efeitos = (int[])i.Efeitos.Clone(); int afina = i.Afina, tom = i.Tom, vz = i.Voz, mu = i.Musica, ec = i.Eco, at = i.Atraso; var cortes = i.Cortes; string meio = Path.Combine(i.Pasta, "video-salvando.mp4"), para = i.LivreVideo(), de = i.Video; var texto = Achar<TextBlock>("salvarVideoTexto");
+        var efeitos = (int[])i.Efeitos.Clone(); int afina = i.Afina, tom = i.Tom, vz = i.Voz, mu = i.Musica, ec = i.Eco, somAt = i.Atraso, at = i.Atraso + i.Imagem.V[Imagem.ATRASO]; var cortes = i.Cortes; var imagem = i.Imagem.Copia(); bool refaz = imagem.Muda; double dura = video.NaturalDuration.HasTimeSpan ? video.NaturalDuration.TimeSpan.TotalSeconds : i.Cortes.Original(i.Cortes.Dur) / 48000.0; string feito = Path.ChangeExtension(temporario, ".mp4"), meio = Path.Combine(i.Pasta, "video-salvando.mp4"), para = i.LivreVideo(), de = i.Video; var texto = Achar<TextBlock>("salvarVideoTexto");
         ocupado = true; Interlocked.Increment(ref EscutarMic.Salvando); texto.Text = "Salvando…"; int visto = 0;
         ThreadPool.QueueUserWorkItem(delegate
         {
             string e = null;
             try
             {
-                Mistura.Fazer(i.Pasta, temporario, vz / 100.0, mu / 100.0, ec / 100.0, at, efeitos, afina, tom, cortes);
-                Camera.Juntar(de, temporario, meio, at, delegate(double p) { int q = (int)p; if (q <= visto || q > 99) return; visto = q; Dispatcher.BeginInvoke((Action)delegate { if (ocupado) texto.Text = "Salvando " + q + "%"; }); }, cortes);
+                Mistura.Fazer(i.Pasta, temporario, vz / 100.0, mu / 100.0, ec / 100.0, somAt, efeitos, afina, tom, cortes);
+                Action<double> anda = delegate(double p) { int q = (int)p; if (q <= visto || q > 99) return; visto = q; Dispatcher.BeginInvoke((Action)delegate { if (ocupado) texto.Text = "Salvando " + q + "%"; }); };
+                if (refaz) Revelar.Fazer(de, feito, imagem, dura, delegate(double p) { anda(p * 0.7); });
+                Camera.Juntar(refaz ? feito : de, temporario, meio, at, delegate(double p) { anda(refaz ? 70 + p * 0.3 : p); }, cortes);
                 File.Move(meio, para);
             }
             catch (Exception x) { e = x.HResult == unchecked((int)0x80070070) ? "O disco está cheio. Libere espaço e salve de novo." : "Não deu para salvar o vídeo. Tente de novo."; try { File.Delete(meio); } catch (Exception) { } }
-            try { File.Delete(temporario); } catch (Exception) { }
+            try { File.Delete(temporario); File.Delete(feito); } catch (Exception) { }
             Interlocked.Decrement(ref EscutarMic.Salvando);
-            Dispatcher.BeginInvoke((Action)delegate { ocupado = false; texto.Text = "Salvar vídeo"; if (e != null) { EscutarMic.falha = e; return; } Recado("Vídeo salvo.", "Mostrar", delegate { Explorador(para); }); });
+            Dispatcher.BeginInvoke((Action)delegate { ocupado = false; Botoes(); texto.Text = "Salvar vídeo"; if (e != null) { EscutarMic.falha = e; return; } Recado("Vídeo salvo.", "Mostrar", delegate { Explorador(para); }); });
         });
     }
 

@@ -18,7 +18,7 @@ Depois de compilar:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-tela,t-av,t-mp3,t-gravar,t-cima,t-cima-queda,t-janela,t-instalar,t-sair'
-powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-video,t-video-queda,t-video-arquivo,t-efeitos,t-corte'
+powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-video,t-video-queda,t-video-arquivo,t-efeitos,t-corte,t-imagem'
 powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-delay'
 ```
 
@@ -34,6 +34,7 @@ powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-delay'
 - `src/Camera.cs`: webcam, gravação do vídeo e junção com o som
 - `src/Limpador.cs`: Limpar ruído
 - `src/Cortes.cs`: pedaços tirados da gravação
+- `src/Imagem.cs`: ajustes do vídeo (zoom, cores, formato, atraso)
 - `src/tela.xaml`: desenho da tela
 - `instalador/`: instalador e desinstalador
 
@@ -49,5 +50,6 @@ powershell -ExecutionPolicy Bypass -File .\testes\isolado.ps1 't-delay'
 - Os efeitos vão de 0 a 100% e o máximo é exagerado de propósito. Mudou a força de algum? Troque também a conversão (`Estudio.Converter` e o `v2` do `ajustes.txt`), senão as gravações já ajustadas mudam de som.
 - As barras mostram o som já com os efeitos: `Mistura.Medir` passa a gravação pelo mesmo `Gerar` do tocador.
 - Cortar nunca muda os arquivos: os pedaços ficam anotados no `ajustes.txt` (`c:de-ate`, em quadros da gravação original). Dentro da `Mistura`, `Posicao` e `Total` contam o que se ouve; use `Cortes.Original` para achar o ponto no arquivo.
-- Na tela: em cima fica o que mexe na gravação (Cortar, Ajustar som, Cantar por cima); embaixo, tocar, gravar e salvar. Os nomes dos botões não mudam conforme o estado.
+- Ajustar o vídeo nunca muda o `video.mp4`: fica anotado no `imagem.txt`. A prévia usa a placa de vídeo (`Tinte`) e o arquivo salvo usa `Revelar.Conta`; as duas contas precisam continuar iguais (o `t-imagem` compara).
+- Na tela: em cima fica o que mexe na gravação (Cortar, Ajustar, Cantar por cima); embaixo, tocar, gravar e salvar. Os nomes dos botões não mudam conforme o estado.
 - As barras da onda são pintadas como imagem. Não volte a desenhar uma forma por barra, porque a tela trava.

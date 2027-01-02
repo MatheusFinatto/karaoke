@@ -18,11 +18,11 @@ try {
  for($k=0;$k -lt 40 -and -not (El 'gravar');$k++){ Start-Sleep -Milliseconds 200 }; Start-Sleep -Milliseconds 800; $u=Ultima
  Ok 'para sozinho no fim' ((El 'gravar') -and @(Itens).Count -eq 2 -and [math]::Abs((Dur "$u\voz.wav")-(Dur "$u\musica.wav")) -lt 0.2 -and (Dur "$u\musica.wav") -gt 9) "voz $(Dur "$u\voz.wav")s musica $(Dur "$u\musica.wav")s"
  Get-Content "$run\ultima-gravacao.txt" | Select-Object -Skip 1
- $as=[Reflection.Assembly]::LoadFile("$run\Teste.exe"); $as.GetType('Mistura').GetMethod('Fazer').Invoke($null,@("$kar\Base","$run\base.wav",[double]1,[double]1,[double]0.25,0,$null,0,-1)) | Out-Null
+ $as=[Reflection.Assembly]::LoadFile("$run\Teste.exe"); $as.GetType('Mistura').GetMethod('Fazer').Invoke($null,@("$kar\Base","$run\base.wav",[double]1,[double]1,[double]0.25,0,$null,0,-1,$null)) | Out-Null
  $c=[C]::Comparar("$u\musica.wav","$run\base.wav").Split(' '); Ok 'base entra inteira e igual' ([int]$c[1] -eq 0 -and [int]$c[2] -gt 400000 -and [int]$c[0] -ge 0 -and [int]$c[0] -lt 200) "comeca em $($c[0]) ms, $($c[1]) diferentes de $($c[2])"
  Ok 'gravacao original intacta' ($antes -eq ((Get-ChildItem "$kar\Base" | Get-FileHash).Hash -join ','))
  Escolhe 'Base'; Start-Sleep -Milliseconds 800; Clica (El 'porCima'); Clica (El 'porCima'); Start-Sleep -Milliseconds 3500; Clica (El 'parar'); Start-Sleep -Milliseconds 2000; $u=Ultima
  Ok 'dois cliques e parar antes' (@(Itens).Count -eq 3 -and (Dur "$u\musica.wav") -gt 1 -and (Dur "$u\musica.wav") -lt 9) "$(@(Itens).Count) itens, musica $(Dur "$u\musica.wav")s voz $(Dur "$u\voz.wav")s"
  Clica (El 'gravar'); Start-Sleep -Milliseconds 3000; Clica (El 'parar'); Start-Sleep -Milliseconds 2000; $u=Ultima; $c=[C]::Comparar("$u\musica.wav","$run\base.wav").Split(' '); Ok 'gravar normal depois nao leva a base' (@(Itens).Count -eq 4 -and [int]$c[1] -ne 0 -or [int]$c[2] -eq 0) "$(@(Itens).Count) itens, musica $(Dur "$u\musica.wav")s, $($c[1]) diferentes de $($c[2])"
-} finally { Fim }
+} catch { "FALHOU  parou no meio  $_" } finally { Fim }
 if(Test-Path "$run\erro-janela.txt"){ Get-Content "$run\erro-janela.txt" }

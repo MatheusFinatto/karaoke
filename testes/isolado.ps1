@@ -13,4 +13,4 @@ public static class Mesa {
 $sw=[Diagnostics.Stopwatch]::StartNew(); $ps=@()
 foreach($f in $quais.Split(',')){ $s="$n\saida-$f.txt"; Set-Content $s ''; $id=[Mesa]::Rodar("Karaoke-$f","cmd.exe /c `"powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$n\$f.ps1`" > `"$s`" 2>&1`""); $ps+=Get-Process -Id $id -ErrorAction SilentlyContinue }
 $ps | ForEach-Object { [void]$_.WaitForExit([math]::Max(1,75000-$sw.ElapsedMilliseconds)) }
-foreach($f in $quais.Split(',')){ "========== $f"; Get-Content "$n\saida-$f.txt" -Encoding Oem -TotalCount 60 }; "tempo $([int]$sw.Elapsed.TotalSeconds)s"
+foreach($f in $quais.Split(',')){ "========== $f"; Get-Content "$n\saida-$f.txt" -Encoding Oem -TotalCount 60; if(Select-String -Path "$n\saida-$f.txt" -Pattern 'FullyQualifiedErrorId' -Quiet){ "FALHOU  $f teve erro de script" } }; "tempo $([int]$sw.Elapsed.TotalSeconds)s"
