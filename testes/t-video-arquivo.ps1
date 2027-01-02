@@ -27,3 +27,7 @@ Ok 'video do tamanho do som' ([math]::Abs([double]$r[1]-$dur-1.2) -lt 0.15) "som
 foreach($a in 0,-300,200){ $s=[Diagnostics.Stopwatch]::StartNew(); [Camera]::Juntar("$d\video.mp4","$d\som.wav","$d\final$a.mp4",$a,$null); $seg=$s.Elapsed.TotalSeconds
  $ev=$muda+[math]::Min(0,$a)/1000; $es=$muda-[math]::Max(0,$a)/1000; $r=[V]::Medir("$d\final$a.mp4",$ev).Split(' '); $c=[V]::Clique("$d\final$a.mp4","$d\c.wav")
  Ok "som e imagem juntos, atraso $a" ([math]::Abs([double]$r[0]-$ev) -lt 0.06 -and [math]::Abs($c-$es) -lt 0.05) "imagem $($r[0]) de $($ev.ToString('F3')), som $($c.ToString('F3')) de $($es.ToString('F3')), $($r[1])s, feito em $($seg.ToString('F1'))s" }
+# tira 1 s antes da mudanca de luz e tudo 1 s depois dela: a mudanca tem de cair 1 s mais cedo, na imagem e no som
+$q=48000; $c=New-Object Cortes([int](($dur)*$q)),$null; $c=$c.Tirar([int](($muda-1.5)*$q),[int](($muda-0.5)*$q)).Tirar([int]($muda*$q),$c.Dur); $ev=$muda-1; [V]::Wav("$d\corte.wav",$c.Dur/$q+1.2,$ev)
+[Camera]::Juntar("$d\video.mp4","$d\corte.wav","$d\corte.mp4",0,$null,$c); $r=[V]::Medir("$d\corte.mp4",$ev).Split(' '); $k=[V]::Clique("$d\corte.mp4","$d\c.wav")
+Ok 'video cortado junto com o som' ([math]::Abs([double]$r[0]-$ev) -lt 0.07 -and [math]::Abs($k-$ev) -lt 0.05 -and [math]::Abs([double]$r[1]-$c.Dur/$q-1.2) -lt 0.15) "imagem $($r[0]), som $($k.ToString('F3')) de $($ev.ToString('F3')), $($r[1])s de $(($c.Dur/$q+1.2).ToString('F2'))s"

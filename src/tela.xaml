@@ -205,10 +205,20 @@
               </Button>
             </Grid>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <Button x:Name="cortar" Style="{StaticResource Quieto}" Margin="8,0,0,0" ToolTip="Tira pedaços da gravação. Dá para desfazer quando quiser" AutomationProperties.Name="Cortar"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C6;" FontFamily="{StaticResource Icones}" FontSize="16" VerticalAlignment="Center"/><TextBlock Text="Cortar" Margin="9,0,0,0"/></StackPanel></Button>
               <Button x:Name="porCima" Style="{StaticResource Quieto}" Margin="8,0,2,0" ToolTip="Toca esta gravação no fone enquanto grava sua voz" AutomationProperties.Name="Cantar por cima"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE720;" FontFamily="{StaticResource Icones}" FontSize="16" VerticalAlignment="Center"/><TextBlock Text="Cantar por cima" Margin="9,0,0,0"/></StackPanel></Button>
               <Button x:Name="mais" Style="{StaticResource Icone}" Content="&#xE712;" ToolTip="Mais opções" AutomationProperties.Name="Mais opções"/>
             </StackPanel>
             <TextBlock x:Name="info" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <Grid x:Name="corte" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,10,0,0">
+              <TextBlock x:Name="corteTexto" VerticalAlignment="Center" HorizontalAlignment="Left" Foreground="{StaticResource Fraco}" ToolTip="Ajuste fino: setas do teclado, para a esquerda e para a direita" AutomationProperties.LiveSetting="Polite"/>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="corteVoltar" Style="{StaticResource Quieto}" Foreground="{StaticResource Fraco}" Content="Voltar ao original" ToolTip="Desfaz todos os cortes desta gravação"/>
+                <Button x:Name="corteManter" Style="{StaticResource Quieto}" Content="Ficar só com ele" ToolTip="Tira todo o resto e deixa só o pedaço marcado"/>
+                <Button x:Name="corteTirar" Style="{StaticResource Botao}" Margin="4,0,0,0" Content="Tirar pedaço" ToolTip="Tira o pedaço marcado e junta o que sobrou"/>
+                <Button x:Name="corteFechar" Style="{StaticResource Icone}" FontSize="11" Margin="4,0,0,0" Content="&#xE8BB;" ToolTip="Fechar" AutomationProperties.Name="Fechar o corte"/>
+              </StackPanel>
+            </Grid>
             <Border x:Name="lugarVideo" Grid.Row="2" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,16,0,0" Background="#1B1B1B" CornerRadius="6">
               <Grid><TextBlock x:Name="videoTexto" Visibility="Collapsed" Text="Não deu para mostrar o vídeo aqui, mas dá para salvar." Foreground="{StaticResource Fraco}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 <MediaElement x:Name="video" LoadedBehavior="Manual" UnloadedBehavior="Manual" ScrubbingEnabled="True" IsMuted="True" Stretch="Uniform" AutomationProperties.Name="Vídeo da gravação"/>

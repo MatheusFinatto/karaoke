@@ -6,7 +6,7 @@ $fw="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; $w="$fw\WPF"; $wm="$env:
   "/resource:$src\karaoke.ico,karaoke.ico" "/resource:$src\tela.xaml,tela.xaml" "/out:$out\EscutarMic.exe" `
   "/r:$w\PresentationCore.dll" "/r:$w\PresentationFramework.dll" "/r:$w\WindowsBase.dll" "/r:$w\UIAutomationProvider.dll" "/r:$w\UIAutomationTypes.dll" `
   "/r:$fw\System.Xaml.dll" "/r:$fw\Microsoft.VisualBasic.dll" "/r:$fw\System.Runtime.dll" "/r:$fw\System.Runtime.InteropServices.WindowsRuntime.dll" `
-  "/r:$wm\Windows.Foundation.winmd" "/r:$wm\Windows.Media.winmd" "/r:$wm\Windows.Storage.winmd" "/r:$wm\Windows.Graphics.winmd" "/r:$wm\Windows.Devices.winmd" "$src\EscutarMic.cs" "$src\Janela.cs" "$src\Camera.cs" "$src\Limpador.cs" $Extra
+  "/r:$fw\System.Runtime.WindowsRuntime.dll" "/r:$wm\Windows.Foundation.winmd" "/r:$wm\Windows.Media.winmd" "/r:$wm\Windows.Storage.winmd" "/r:$wm\Windows.Graphics.winmd" "/r:$wm\Windows.Devices.winmd" "$src\EscutarMic.cs" "$src\Janela.cs" "$src\Camera.cs" "$src\Limpador.cs" "$src\Cortes.cs" $Extra
 if($LASTEXITCODE){ 'nao compilou'; exit 1 }
 if(-not $Extra){
   $i="$PSScriptRoot\instalador"

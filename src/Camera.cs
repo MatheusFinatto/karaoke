@@ -310,12 +310,21 @@ public static class Camera
     public static string Resumo;
 
     // Junta o video com o som ja ajustado. Atraso em ms, igual ao da voz: positivo = mais tarde
-    public static void Juntar(string video, string wav, string saida, int atraso, Action<double> anda)
+    public static void Juntar(string video, string wav, string saida, int atraso, Action<double> anda) { Juntar(video, wav, saida, atraso, anda, null); }
+    public static void Juntar(string video, string wav, string saida, int atraso, Action<double> anda, Cortes cortes)
     {
         var clipe = WinRt.Esperar(MediaClip.CreateFromFileAsync(WinRt.Esperar(StorageFile.GetFileFromPathAsync(video))));
         var som = WinRt.Esperar(BackgroundAudioTrack.CreateFromFileAsync(WinRt.Esperar(StorageFile.GetFileFromPathAsync(wav))));
-        if (atraso < 0) clipe.TrimTimeFromStart = TimeSpan.FromMilliseconds(-atraso); else if (atraso > 0) som.TrimTimeFromStart = TimeSpan.FromMilliseconds(atraso);
-        var tudo = new MediaComposition(); tudo.Clips.Add(clipe); tudo.BackgroundAudioTracks.Add(som);
+        var tudo = new MediaComposition(); double dura = clipe.OriginalDuration.TotalSeconds, semImagem = 0; int n = cortes == null ? 1 : cortes.De.Length; bool fim = cortes != null && cortes.FimCortado;
+        for (int k = 0; k < n; k++)
+        {
+            double a = (cortes == null ? 0 : cortes.De[k] / 48000.0) - atraso / 1000.0, b = k == n - 1 && !fim ? dura : Math.Min(dura, cortes.Ate[k] / 48000.0 - atraso / 1000.0);
+            if (a < 0) { double q = Math.Min(0, b) - a; semImagem += q; a += q; } // a imagem ainda nao comecou: o som comeca junto com ela
+            if (b - a < 0.02) continue;
+            var c = clipe.Clone(); c.TrimTimeFromStart = TimeSpan.FromSeconds(a); c.TrimTimeFromEnd = TimeSpan.FromSeconds(Math.Max(0, dura - b)); tudo.Clips.Add(c);
+        }
+        if (fim) tudo.Clips.Add(MediaClip.CreateFromColor(new Windows.UI.Color { A = 255 }, TimeSpan.FromSeconds(1.2))); // tela preta enquanto o eco termina, sem mostrar o que foi cortado
+        som.TrimTimeFromStart = TimeSpan.FromSeconds(semImagem); tudo.BackgroundAudioTracks.Add(som);
         var v = clipe.GetVideoEncodingProperties(); File.WriteAllBytes(saida, new byte[0]);
         var op = tudo.RenderToFileAsync(WinRt.Esperar(StorageFile.GetFileFromPathAsync(saida)), MediaTrimmingPreference.Precise, WinRt.Perfil((int)v.Width, (int)v.Height, 8, true));
         op.Progress = delegate(IAsyncOperationWithProgress<TranscodeFailureReason, double> o, double p) { if (anda != null) anda(p); };
